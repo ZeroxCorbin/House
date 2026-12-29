@@ -675,10 +675,10 @@
           </div>
         </div>
 
-        <!-- 3. Independent Window Trim & Gutters Color -->
+        <!-- 3. Independent Window Trim Color -->
         <div class="picker-block">
           <div class="picker-label">
-            <span>Window Trim &amp; Gutters</span>
+            <span>Window Trim</span>
             <small id="lbl-trim-hex">#1B1E23</small>
           </div>
           <div class="picker-row">
@@ -696,11 +696,61 @@
               <option value="#4b4037">Architectural Bronze</option>
               <option value="custom">Custom Color...</option>
             </select>
-            <input type="color" id="col-trim" value="#1b1e23" title="Custom Window Trim & Gutters Color" />
+            <input type="color" id="col-trim" value="#1b1e23" title="Custom Window Trim Color" />
           </div>
         </div>
 
-        <!-- 4. Independent Front & Rear Door Hoods Color -->
+        <!-- 4. Independent Gutters & Fascia Color -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Gutters &amp; Fascia</span>
+            <small id="lbl-gutter-hex">#1B1E23</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-gutter">
+              <option value="#1b1e23" selected>Matte Black</option>
+              <option value="#f2f3ef">Glacier White</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="#e6e1d4">Natural Linen</option>
+              <option value="#c6caca">Platinum Gray</option>
+              <option value="#888986">Sterling Gray</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-gutter" value="#1b1e23" title="Custom Gutters & Fascia Color" />
+          </div>
+        </div>
+
+        <!-- 5. Independent Door Trim Color -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Door Trim</span>
+            <small id="lbl-door-trim-hex">#1B1E23</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-door-trim">
+              <option value="#1b1e23" selected>Matte Black</option>
+              <option value="#f2f3ef">Glacier White</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="#e6e1d4">Natural Linen</option>
+              <option value="#c6caca">Platinum Gray</option>
+              <option value="#888986">Sterling Gray</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-door-trim" value="#1b1e23" title="Custom Door Trim Color" />
+          </div>
+        </div>
+
+        <!-- 6. Independent Front & Rear Door Hoods Color -->
         <div class="picker-block">
           <div class="picker-label">
             <span>Front &amp; Rear Door Hoods</span>
@@ -1172,6 +1222,8 @@
     const matGutterTrim  = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
     const matWinCasing   = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.5 }));
     const matLeftCasing  = regMat(new THREE.MeshStandardMaterial({ color: 0xcfd5dc, roughness: 0.55 }));
+    const matDoorTrim    = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
+    const matFrenchTrim  = regMat(new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.5 }));
     const matOtherDoors  = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
     const matRenoBlack   = regMat(new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.46, metalness: 0.08 }));
     const matRenoDoor    = regMat(new THREE.MeshStandardMaterial({ color: 0x2e6578, roughness: 0.42, metalness: 0.05 }));
@@ -1705,7 +1757,7 @@
       makeWorldBox(0.60, 0.68, 1.38, doorX - 2.08, 3.5, 3.6, matWhiteSash);
 
       {
-        makeWorldBox(3.42, 6.92, 0.28, doorX, 5.22, 0.05, matRenoBlack, 4, 0.67, renoEntryGroup);
+        makeWorldBox(3.42, 6.92, 0.28, doorX, 5.22, 0.05, matDoorTrim, 4, 0.67, renoEntryGroup);
         makeWorldBox(2.84, 6.52, 0.34, doorX, 5.10, 0.09, matRenoDoor, 4, 0.67, renoEntryGroup);
         for (let i = 0; i < 4; i++) {
           const py = 3.15 + i * 1.26;
@@ -1737,7 +1789,7 @@
     addWindow({ x: 6.3, y: 6.2,  z: -24.02, w: 2.7, h: 4.0, facing: 'rear' });
     addWindow({ x: 6.3, y: 14.3, z: -24.02, w: 2.55, h: 3.65, facing: 'rear' });
     addWindow({ x: -2.0, y: 12.25, z: -24.02, w: 2.3, h: 2.9, facing: 'rear' });
-    makeWorldBox(3.3, 6.9, 0.26, -1.0, 4.1, -24.03, matGutterTrim);
+    makeWorldBox(3.3, 6.9, 0.26, -1.0, 4.1, -24.03, matDoorTrim);
     makeWorldBox(2.8, 6.55, 0.30, -1.0, 4.05, -24.05, matOtherDoors);
     makeWorldBox(2.15, 3.4, 0.34, -1.0, 5.2,  -24.07, matGlass);
     addBracketedGableHood({ cx: -1.0, cz: -24.0, dirZ: -1, width: 4.75, proj: 2.7, yEave: 7.95, yPeak: 9.2 });
@@ -1782,7 +1834,7 @@
 
     addWindow({ x: -27.2, y: 4.55, z: -0.98, w: 2.55, h: 3.4, facing: 'front', casingMat: matLeftCasing, trimWidth: 0.34, shutters: true, shutterMat: matShutterMain, shutterW: 1.00, shutterList: leftWingShutterGroups });
     addWindow({ x: -21.5, y: 4.55, z: -0.98, w: 2.55, h: 3.4, facing: 'front', casingMat: matLeftCasing, trimWidth: 0.34, shutters: true, shutterMat: matShutterMain, shutterW: 1.00, shutterList: leftWingShutterGroups });
-    makeWorldBox(3.32, 6.90, 0.26, -16.0, 3.70, -0.98, matGutterTrim);
+    makeWorldBox(3.32, 6.90, 0.26, -16.0, 3.70, -0.98, matDoorTrim);
     makeWorldBox(2.84, 6.55, 0.30, -16.0, 3.60, -0.95, matOtherDoors);
     makeWorldBox(2.00, 2.65, 0.34, -16.0, 4.98, -0.93, matGlass);
     makeWorldBox(0.32, 0.60, 0.32, -18.18, 5.95, -0.80, matStormDark);
@@ -1794,14 +1846,14 @@
 
     {
       const fx = -16.7;
-      makeWorldBox(5.9, 6.85, 0.26, fx, 3.78, -24.03, matStormDark);
+      makeWorldBox(5.9, 6.85, 0.26, fx, 3.78, -24.03, matFrenchTrim);
       makeWorldBox(2.65, 6.5, 0.3, fx - 1.38, 3.75, -24.05, matOtherDoors);
       makeWorldBox(2.65, 6.5, 0.3, fx + 1.38, 3.75, -24.05, matOtherDoors);
       makeWorldBox(1.88, 5.1, 0.34, fx - 1.38, 3.85, -24.07, matGlass);
       makeWorldBox(1.88, 5.1, 0.34, fx + 1.38, 3.85, -24.07, matGlass);
       makeWorldBox(0.72, 0.36, 0.4, fx, 7.9, -24.18, matTrim);
     }
-    makeWorldBox(3.25, 6.7, 0.25, -27.4, 3.68, -24.03, matGutterTrim);
+    makeWorldBox(3.25, 6.7, 0.25, -27.4, 3.68, -24.03, matDoorTrim);
     makeWorldBox(2.85, 6.45, 0.29, -27.4, 3.65, -24.05, matOtherDoors);
 
     // =========================================================================
@@ -2217,6 +2269,12 @@
     const selTrim = document.getElementById('sel-trim');
     const colTrim = document.getElementById('col-trim');
     const lblTrimHex = document.getElementById('lbl-trim-hex');
+    const selGutter = document.getElementById('sel-gutter');
+    const colGutter = document.getElementById('col-gutter');
+    const lblGutterHex = document.getElementById('lbl-gutter-hex');
+    const selDoorTrim = document.getElementById('sel-door-trim');
+    const colDoorTrim = document.getElementById('col-door-trim');
+    const lblDoorTrimHex = document.getElementById('lbl-door-trim-hex');
     const selHood = document.getElementById('sel-hood');
     const colHood = document.getElementById('col-hood');
     const lblHoodHex = document.getElementById('lbl-hood-hex');
@@ -2229,9 +2287,11 @@
       sidingHex: '#67747c', // Alside Charter Oak: Harbor Blue
       profile: 'lap',       // 'lap' (Charter Oak 4.5" Lap) or 'batten' (Board & Batten)
       shutterHex: '#1b1e23',
-      trimHex: '#1b1e23',
-      hoodHex: '#f3f5f1',   // Independent Front & Rear Door Hoods color
-      doorsHex: '#1b1e23'   // Independent color for all Side & Rear Doors (excludes Main Front Door)
+      trimHex: '#1b1e23',     // Window Trim
+      gutterHex: '#1b1e23',   // Gutters & Fascia
+      doorTrimHex: '#1b1e23', // Door Trim (all exterior door casings)
+      hoodHex: '#f3f5f1',     // Independent Front & Rear Door Hoods color
+      doorsHex: '#1b1e23'     // Independent color for all Side & Rear Doors (excludes Main Front Door)
     };
 
     function applyExteriorState() {
@@ -2248,9 +2308,11 @@
         matShutterAdd.color.set(renoState.shutterHex);
         matOtherDoors.color.set(renoState.doorsHex);
 
-        matGutterTrim.color.set(renoState.trimHex);
+        matGutterTrim.color.set(renoState.gutterHex);
         matWinCasing.color.set(renoState.trimHex);
         matLeftCasing.color.set(renoState.trimHex);
+        matDoorTrim.color.set(renoState.doorTrimHex);
+        matFrenchTrim.color.set(renoState.doorTrimHex);
 
         matDoorHood.color.set(renoState.hoodHex);
         paintHouseNumPlaque(renoState.hoodHex);
@@ -2264,6 +2326,8 @@
         matGutterTrim.color.setHex(0xf3f5f1);
         matWinCasing.color.setHex(0xf3f5f1);
         matLeftCasing.color.setHex(0xcfd5dc);
+        matDoorTrim.color.setHex(0xf3f5f1);
+        matFrenchTrim.color.setHex(0x262626);
 
         matDoorHood.color.setHex(0xf3f5f1);
         paintHouseNumPlaque('#f3f5f1');
@@ -2367,7 +2431,7 @@
       applyExteriorState();
     });
 
-    // Independent Window Trim & Gutters Color Events
+    // Independent Window Trim Color Events
     selTrim.addEventListener('change', () => {
       if (selTrim.value === 'custom') {
         colTrim.click();
@@ -2385,6 +2449,50 @@
       lblTrimHex.textContent = renoState.trimHex.toUpperCase();
       const matchingOpt = [...selTrim.options].find((o) => o.value.toLowerCase() === renoState.trimHex);
       selTrim.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    // Independent Gutters & Fascia Color Events
+    selGutter.addEventListener('change', () => {
+      if (selGutter.value === 'custom') {
+        colGutter.click();
+        return;
+      }
+      renoState.gutterHex = selGutter.value;
+      colGutter.value = renoState.gutterHex;
+      lblGutterHex.textContent = renoState.gutterHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colGutter.addEventListener('input', () => {
+      renoState.gutterHex = colGutter.value.toLowerCase();
+      lblGutterHex.textContent = renoState.gutterHex.toUpperCase();
+      const matchingOpt = [...selGutter.options].find((o) => o.value.toLowerCase() === renoState.gutterHex);
+      selGutter.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    // Independent Door Trim Color Events
+    selDoorTrim.addEventListener('change', () => {
+      if (selDoorTrim.value === 'custom') {
+        colDoorTrim.click();
+        return;
+      }
+      renoState.doorTrimHex = selDoorTrim.value;
+      colDoorTrim.value = renoState.doorTrimHex;
+      lblDoorTrimHex.textContent = renoState.doorTrimHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colDoorTrim.addEventListener('input', () => {
+      renoState.doorTrimHex = colDoorTrim.value.toLowerCase();
+      lblDoorTrimHex.textContent = renoState.doorTrimHex.toUpperCase();
+      const matchingOpt = [...selDoorTrim.options].find((o) => o.value.toLowerCase() === renoState.doorTrimHex);
+      selDoorTrim.value = matchingOpt ? matchingOpt.value : 'custom';
       ensureRenoEnabled();
       applyExteriorState();
     });
@@ -2565,6 +2673,8 @@
         profile: 'lap',
         shutterHex: '#1b1e23',
         trimHex: '#1b1e23',
+        gutterHex: '#1b1e23',
+        doorTrimHex: '#1b1e23',
         hoodHex: '#f3f5f1',
         doorsHex: '#1b1e23'
       },
@@ -2639,11 +2749,14 @@
         };
 
         // Renovation state & controls
+        const rawReno = raw && raw.reno && typeof raw.reno === 'object' ? raw.reno : {};
         renoState.enabled = Boolean(s.reno.enabled);
         renoState.sidingHex = String(s.reno.sidingHex || DEFAULT_SETTINGS.reno.sidingHex).toLowerCase();
         renoState.profile = s.reno.profile === 'batten' ? 'batten' : 'lap';
         renoState.shutterHex = String(s.reno.shutterHex || DEFAULT_SETTINGS.reno.shutterHex).toLowerCase();
         renoState.trimHex = String(s.reno.trimHex || DEFAULT_SETTINGS.reno.trimHex).toLowerCase();
+        renoState.gutterHex = String(rawReno.gutterHex || s.reno.trimHex || DEFAULT_SETTINGS.reno.gutterHex).toLowerCase();
+        renoState.doorTrimHex = String(rawReno.doorTrimHex || DEFAULT_SETTINGS.reno.doorTrimHex).toLowerCase();
         renoState.hoodHex = String(s.reno.hoodHex || DEFAULT_SETTINGS.reno.hoodHex).toLowerCase();
         renoState.doorsHex = String(s.reno.doorsHex || DEFAULT_SETTINGS.reno.doorsHex).toLowerCase();
 
@@ -2655,6 +2768,8 @@
         });
         syncColorControl(selShutter, colShutter, lblShutterHex, renoState.shutterHex);
         syncColorControl(selTrim, colTrim, lblTrimHex, renoState.trimHex);
+        syncColorControl(selGutter, colGutter, lblGutterHex, renoState.gutterHex);
+        syncColorControl(selDoorTrim, colDoorTrim, lblDoorTrimHex, renoState.doorTrimHex);
         syncColorControl(selHood, colHood, lblHoodHex, renoState.hoodHex);
         syncColorControl(selDoors, colDoors, lblDoorsHex, renoState.doorsHex);
         applyExteriorState();
