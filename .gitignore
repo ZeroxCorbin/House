@@ -1,0 +1,11 @@
+# Private reference documents and photos (not used by index.html)
+details/
+pictures/
+
+# Build/staging output
+_site/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

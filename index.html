@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>606 Warren St, Lemoyne, PA — 3D House &amp; Parcel Viewer</title>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 21, 32, 0.88);
+      --bg-card: rgba(27, 36, 53, 0.8);
+      --border: rgba(255, 255, 255, 0.13);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: #0f172a;
+      color: var(--text);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    .header-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      max-width: 365px;
+    }
+    .header-bar h1 {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .header-bar p {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .controls-panel {
+      position: fixed;
+      top: 98px;
+      left: 14px;
+      z-index: 20;
+      width: 294px;
+      max-height: calc(100vh - 114px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .camera-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    button {
+      appearance: none;
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    button:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    button.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+    }
+    .toggle-row:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .toggle-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .toggle-row.reno-highlight {
+      background: rgba(46, 101, 120, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      font-weight: 600;
+    }
+    .toggle-row.reno-highlight:hover {
+      background: rgba(46, 101, 120, 0.42);
+    }
+
+    .reno-customizer {
+      margin-top: 7px;
+      background: rgba(15, 23, 38, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .picker-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .picker-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .picker-label small {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .picker-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .picker-row select {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      cursor: pointer;
+      outline: none;
+    }
+    .picker-row select:focus {
+      border-color: var(--accent);
+    }
+    .picker-row input[type="color"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 28px;
+      height: 27px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 7px;
+      background: transparent;
+      padding: 1px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .picker-row input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .picker-row input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 5px;
+    }
+    .swatch-strip {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .swatch-chip {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .swatch-chip:hover {
+      transform: scale(1.12);
+      border-color: #fff;
+    }
+    .swatch-chip.active {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .profile-grid button {
+      padding: 5px 6px;
+      font-size: 11px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .slider-header span:last-child {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .specs-panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      width: 332px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .specs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .specs-header h2 {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .specs-body {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 11.5px;
+    }
+    .specs-panel.collapsed .specs-body {
+      display: none;
+    }
+    .spec-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .spec-card h3 {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      row-gap: 2.5px;
+      column-gap: 8px;
+      color: var(--muted);
+    }
+    .spec-grid strong {
+      color: var(--text);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .dim-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
+    .dim-label.lot {
+      border-color: rgba(251, 191, 36, 0.7);
+      color: #fde68a;
+    }
+    .dim-label.height {
+      border-color: rgba(167, 139, 250, 0.65);
+      color: #ddd6fe;
+    }
+    .dim-label.measure {
+      background: rgba(234, 179, 8, 0.95);
+      color: #0f172a;
+      border-color: #fef08a;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .footer-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .footer-hint strong { color: var(--text); }
+    .measure-banner { color: var(--warn); font-weight: 600; }
+
+    @media (max-width: 860px) {
+      .specs-panel { display: none; }
+      .controls-panel { width: 235px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <div class="header-bar">
+    <h1>
+      606 Warren St
+      <span class="badge">Survey &amp; Photo Verified</span>
+    </h1>
+    <p>Lemoyne, PA 17043 &bull; Lot 390 (PB 3 Pg 55) + Borough Strip<br/>PIN 12-22-0820-041 &bull; Front faces S 60&deg; W (240&deg;) &bull; 1 unit = 1 ft</p>
+  </div>
+
+  <div class="controls-panel">
+    <div>
+      <div class="section-title">Camera Views</div>
+      <div class="camera-grid">
+        <button data-view="street" class="active">Front (WSW)</button>
+        <button data-view="rear">Backyard Patio (ENE)</button>
+        <button data-view="aerial">3D Aerial Orbit</button>
+        <button data-view="plan">Parcel Survey Plan</button>
+        <button data-view="nw">Left Wing (NNW)</button>
+        <button data-view="se">South Gable (SSE)</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Exterior Renovation (Alside Charter Oak)</div>
+      <div class="toggle-list">
+        <label class="toggle-row reno-highlight">
+          <span>Apply Exterior Remodel</span>
+          <input type="checkbox" id="tog-reno" />
+        </label>
+      </div>
+
+      <div class="reno-customizer">
+        <!-- 1. Siding Color & Profile (Alside Charter Oak Full Palette) -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Siding (Charter Oak)</span>
+            <small id="lbl-siding-hex">#67747C</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-siding">
+              <optgroup label="Architectural Collection (ChromaTrue)">
+                <option value="#67747c" selected>Harbor Blue</option>
+                <option value="#516b7a">Laguna Blue</option>
+                <option value="#4c5863">Midnight Blue</option>
+                <option value="#454c52">Riviera Dusk</option>
+                <option value="#73787c">Ageless Slate</option>
+                <option value="#888986">Sterling Gray</option>
+                <option value="#5b6064">Charcoal Smoke</option>
+                <option value="#555352">Cast Iron</option>
+                <option value="#8e8982">Storm</option>
+                <option value="#797a72">Mountain Fern</option>
+                <option value="#6b6c64">Deep Moss</option>
+                <option value="#807162">Canyon Drift</option>
+                <option value="#6b584a">Flagship Brown</option>
+                <option value="#615c58">Rustic Timber</option>
+                <option value="#3e3633">Deep Espresso</option>
+                <option value="#704e48">Fired Brick</option>
+              </optgroup>
+              <optgroup label="Standard Color Collection">
+                <option value="#899da5">Mystic Blue</option>
+                <option value="#f2f3ef">Glacier White</option>
+                <option value="#eae5d9">Antique Parchment</option>
+                <option value="#e6e1d4">Natural Linen</option>
+                <option value="#e3d7c1">Adobe Cream</option>
+                <option value="#d6c8b2">Monterey Sand</option>
+                <option value="#c6b9a3">Vintage Wicker</option>
+                <option value="#c6caca">Platinum Gray</option>
+                <option value="#afb4b6">Cape Cod Gray</option>
+                <option value="#9a9c92">Coastal Sage</option>
+                <option value="#9c9a85">Juniper Ridge</option>
+                <option value="#b8a487">Maple</option>
+                <option value="#a19382">Tuscan Clay</option>
+              </optgroup>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-siding" value="#67747c" title="Custom Siding Color" />
+          </div>
+          <div class="swatch-strip" id="siding-swatches">
+            <button class="swatch-chip active" data-hex="#67747c" style="background:#67747c" title="Harbor Blue"></button>
+            <button class="swatch-chip" data-hex="#516b7a" style="background:#516b7a" title="Laguna Blue"></button>
+            <button class="swatch-chip" data-hex="#4c5863" style="background:#4c5863" title="Midnight Blue"></button>
+            <button class="swatch-chip" data-hex="#454c52" style="background:#454c52" title="Riviera Dusk"></button>
+            <button class="swatch-chip" data-hex="#899da5" style="background:#899da5" title="Mystic Blue"></button>
+            <button class="swatch-chip" data-hex="#888986" style="background:#888986" title="Sterling Gray"></button>
+            <button class="swatch-chip" data-hex="#73787c" style="background:#73787c" title="Ageless Slate"></button>
+            <button class="swatch-chip" data-hex="#555352" style="background:#555352" title="Cast Iron"></button>
+            <button class="swatch-chip" data-hex="#797a72" style="background:#797a72" title="Mountain Fern"></button>
+            <button class="swatch-chip" data-hex="#f2f3ef" style="background:#f2f3ef" title="Glacier White"></button>
+          </div>
+          <div class="profile-grid">
+            <button type="button" data-profile="lap" class="active">Charter Oak 4.5" Lap</button>
+            <button type="button" data-profile="batten">Board &amp; Batten</button>
+          </div>
+        </div>
+
+        <!-- 2. Independent Shutters Color & Visibility -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Shutters</span>
+            <small id="lbl-shutter-hex">#1B1E23</small>
+          </div>
+          <div style="display:flex;gap:10px;font-size:11px;color:#cbd5e1;margin:1px 0 2px;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="tog-shutters" checked style="accent-color:var(--accent);width:13px;height:13px;cursor:pointer;" />
+              <span>Main &amp; Add.</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="tog-shutters-left" checked style="accent-color:var(--accent);width:13px;height:13px;cursor:pointer;" />
+              <span>Left Wing</span>
+            </label>
+          </div>
+          <div class="picker-row">
+            <select id="sel-shutter">
+              <option value="#1b1e23" selected>Matte Black</option>
+              <option value="#f2f3ef">Glacier White</option>
+              <option value="#364654">Midnight Navy</option>
+              <option value="#454c52">Riviera Dusk</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="#704e48">Fired Brick</option>
+              <option value="#5e2d22">Classic Burgundy</option>
+              <option value="#6b6c64">Deep Moss</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-shutter" value="#1b1e23" title="Custom Shutters Color" />
+          </div>
+        </div>
+
+        <!-- 3. Independent Window Trim & Gutters Color -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Window Trim &amp; Gutters</span>
+            <small id="lbl-trim-hex">#1B1E23</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-trim">
+              <option value="#1b1e23" selected>Matte Black</option>
+              <option value="#f2f3ef">Glacier White</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="#e6e1d4">Natural Linen</option>
+              <option value="#c6caca">Platinum Gray</option>
+              <option value="#888986">Sterling Gray</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-trim" value="#1b1e23" title="Custom Window Trim & Gutters Color" />
+          </div>
+        </div>
+
+        <!-- 4. Independent Front & Rear Door Hoods Color -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Front &amp; Rear Door Hoods</span>
+            <small id="lbl-hood-hex">#F3F5F1</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-hood">
+              <option value="#f3f5f1" selected>Original / Glacier White</option>
+              <option value="#1b1e23">Matte Black</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#516b7a">Laguna Blue</option>
+              <option value="#4c5863">Midnight Blue</option>
+              <option value="#454c52">Riviera Dusk</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#888986">Sterling Gray</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="#e6e1d4">Natural Linen</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-hood" value="#f3f5f1" title="Custom Door Hoods Color" />
+          </div>
+        </div>
+
+        <!-- 5. Independent Doors Color (All Side & Rear Doors; excludes Main Front Door) -->
+        <div class="picker-block">
+          <div class="picker-label">
+            <span>Doors (Side &amp; Rear)</span>
+            <small id="lbl-doors-hex">#1B1E23</small>
+          </div>
+          <div class="picker-row">
+            <select id="sel-doors">
+              <option value="#1b1e23" selected>Matte Black</option>
+              <option value="#f3f5f1">Original / Glacier White</option>
+              <option value="#67747c">Harbor Blue</option>
+              <option value="#2e6578">Slate Teal (Match Front)</option>
+              <option value="#364654">Midnight Navy</option>
+              <option value="#454c52">Riviera Dusk</option>
+              <option value="#555352">Cast Iron</option>
+              <option value="#5b6064">Charcoal Smoke</option>
+              <option value="#3e3633">Deep Espresso</option>
+              <option value="#4b4037">Architectural Bronze</option>
+              <option value="#704e48">Fired Brick</option>
+              <option value="#5e2d22">Classic Burgundy</option>
+              <option value="#eae5d9">Antique Parchment</option>
+              <option value="custom">Custom Color...</option>
+            </select>
+            <input type="color" id="col-doors" value="#1b1e23" title="Custom Side & Rear Doors Color" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Layers &amp; Overlays</div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>Building Dimensions (ft)</span>
+          <input type="checkbox" id="tog-dims" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Deed Lot Survey (0.22 Ac)</span>
+          <input type="checkbox" id="tog-lot" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Rooftop Solar Panels (34)</span>
+          <input type="checkbox" id="tog-solar" checked />
+        </label>
+        <label class="toggle-row">
+          <span>HVAC, Meters &amp; Radon</span>
+          <input type="checkbox" id="tog-utils" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Trees, Fences &amp; Garden Beds</span>
+          <input type="checkbox" id="tog-trees" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Wireframe Overlay</span>
+          <input type="checkbox" id="tog-wire" />
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Tools</div>
+      <div class="camera-grid">
+        <button id="btn-measure">Tape Measure</button>
+        <button id="btn-clear-measure">Clear Tape</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Sun &amp; Daylight (S 60&deg; W Front)</div>
+      <div class="slider-group">
+        <div class="slider-header">
+          <span>Time of Day</span>
+          <span id="time-readout">2:30 PM</span>
+        </div>
+        <input type="range" id="sun-time" min="6.5" max="19.5" step="0.25" value="14.5" />
+      </div>
+    </div>
+  </div>
+
+  <div class="specs-panel" id="specs-panel">
+    <div class="specs-header" id="specs-toggle">
+      <h2>Deed, GIS &amp; Photo Specifications</h2>
+      <span id="specs-chevron" style="color:var(--muted);font-size:12px;">Hide &#9650;</span>
+    </div>
+    <div class="specs-body">
+      <div class="spec-card">
+        <h3>Stepped Deed Parcel (Lot 390+) <span>0.22 Ac</span></h3>
+        <div class="spec-grid">
+          <span>Warren St Frontage (WSW)</span><strong>76.00 ft</strong>
+          <span>North Line (604 Warren, N 60&deg; E)</span><strong>100.00 ft</strong>
+          <span>Inner Step S / Jog E (Lot 393)</span><strong>20.00' / 36.47'</strong>
+          <span>East Rear Line (Lot 394)</span><strong>58.00 ft</strong>
+          <span>South Borough Line (Carol St)</span><strong>136.47 ft</strong>
+          <span>1941 Front Yard Reserve Line</span><strong>25.00 ft</strong>
+          <span>Assessed Living Area (1.5-Story)</span><strong>1,521 sq ft</strong>
+        </div>
+      </div>
+
+      <div class="spec-card">
+        <h3>Center: 1942 Cape Cod <span>24.4' &times; 24.0'</span></h3>
+        <div class="spec-grid">
+          <span>Total Combined Frontage</span><strong>60.5 ft</strong>
+          <span>Eave / Main Ridge (12:12)</span><strong>10.5' / 22.6'</strong>
+          <span>2 Front Flush Dormers</span><strong>3.8' W (Eave-Breaking)</strong>
+          <span>Front Door Offset</span><strong>-1.65' Left of Center</strong>
+          <span>Full-Width Rear Shed Dormer</span><strong>21.6' W (+17.6')</strong>
+          <span>Foundation</span><strong>Gray Front / Brown Rear</strong>
+        </div>
+      </div>
+
+      <div class="spec-card">
+        <h3>Left (NNW) Wing <span>18.8' &times; 23.0'</span></h3>
+        <div class="spec-grid">
+          <span>Front Setback / Rear Wall</span><strong>-1.0' / Flush Rear</strong>
+          <span>Shed Roof (High &rarr; Low)</span><strong>10.65' &rarr; 7.75'</strong>
+          <span>NNW Side Wall</span><strong>2 Windows + Seam + Vent</strong>
+          <span>Rear Doors</span><strong>French Doors + Utility Door</strong>
+          <span>Patio Slab (Step-Down 3")</span><strong>12.0' &times; 10.5'</strong>
+        </div>
+      </div>
+
+      <div class="spec-card">
+        <h3>Right (SSE) 2001 Addition <span>17.3' &times; 15.5'</span></h3>
+        <div class="spec-grid">
+          <span>Front Setback / Rear Inset</span><strong>-2.0' / -6.5'</strong>
+          <span>Stepped-Down Eave / Ridge</span><strong>8.85' / 11.65'</strong>
+          <span>Rear Wall</span><strong>2 Windows + Bsmt Window</strong>
+          <span>SSE Gable Wall</span><strong>Twin High Win + Mini-Split</strong>
+        </div>
+      </div>
+
+      <div class="spec-card">
+        <h3>Solar PV &amp; Exterior Utilities <span>34 Panels</span></h3>
+        <div class="spec-grid">
+          <span>Array 1: Main Front (WSW)</span><strong>9 panels (6+2+1)</strong>
+          <span>Array 2: SSE Wing Front (WSW)</span><strong>4 panels</strong>
+          <span>Array 3: NNW Shed Roof</span><strong>17 panels</strong>
+          <span>Array 4: SSE Wing Rear (ENE)</span><strong>4 panels</strong>
+          <span>Microinverters / HVAC</span><strong>IQ8+ &bull; 3 Units</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-hint" id="footer-hint">
+    <span><strong>Left-drag</strong> Orbit &bull; <strong>Right-drag</strong> Pan &bull; <strong>Scroll</strong> Zoom</span>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. COORDINATE SYSTEM (1 unit = 1.0 ft, Survey-Aligned to PB 3 Pg 55)
+    //    -Z = N 60 deg E (60 deg ENE into backyard)
+    //    +Z = S 60 deg W (240 deg WSW toward Warren St; Z=0 at Main front wall)
+    //    -X = N 30 deg W (330 deg NNW toward 604 Warren St)
+    //    +X = S 30 deg E (150 deg SSE toward Lemoyne/New Cumberland Borough Line)
+    //    +Y = Elevation in feet above front lawn grade at Main Cape Cod
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbeafe);
+    scene.fog = new THREE.FogExp2(0xdbeafe, 0.0014);
+
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 1000);
+    camera.position.set(-1.5, 7.2, 82);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minDistance = 10;
+    controls.maxDistance = 320;
+    controls.target.set(0, 8.2, -10);
+
+    // =========================================================================
+    // 2. DAYLIGHTING (True S 60 deg W = 240 deg Front Azimuth)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xf0f7ff, 0x697b58, 0.8);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 300;
+    const dShadow = 88;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+
+    const FRONT_COMPASS_DEG = 240; // S 60 deg W per 1941 Plan PB 3 PG 55
+    function updateSunFromHour(hour) {
+      const t = (hour - 12) / 7.5;
+      const altitude = Math.max(0.1, Math.cos(t * Math.PI * 0.48) * 1.12);
+      const sunCompassDeg = 180 + t * 105;
+      const relRad = THREE.MathUtils.degToRad(FRONT_COMPASS_DEG - sunCompassDeg);
+      const radius = 145;
+      const horiz = Math.cos(altitude) * radius;
+      sunLight.position.set(
+        Math.sin(relRad) * horiz,
+        Math.sin(altitude) * radius,
+        Math.cos(relRad) * horiz
+      );
+      const warmth = Math.max(0, 1 - Math.sin(altitude) * 1.3);
+      sunLight.color.setHSL(0.1 - warmth * 0.04, 0.25 + warmth * 0.45, 0.96 - warmth * 0.08);
+      scene.background.setHSL(0.58 - warmth * 0.05, 0.55, 0.88 - warmth * 0.16);
+      scene.fog.color.copy(scene.background);
+    }
+    updateSunFromHour(14.5);
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES & WORLD-SCALE UV PROJECTION
+    // =========================================================================
+    function makeCanvasTexture(w, h, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function makeSidingTexture(baseHex, shadowHex) {
+      return makeCanvasTexture(128, 64, (ctx, w, h) => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0.0, '#ffffff');
+        grad.addColorStop(0.12, baseHex);
+        grad.addColorStop(0.86, baseHex);
+        grad.addColorStop(0.95, shadowHex);
+        grad.addColorStop(1.0, '#b5b9b1');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    const texWideSiding = makeSidingTexture('#eaece8', '#cfd3cc');
+    const texNarrowSiding = makeSidingTexture('#e6e8e4', '#cacfc7');
+
+    // Dynamic Alside Charter Oak (4.5" Horizontal Lap OR Vertical Board & Batten) Remodel Textures
+    //   texRenoMain maps onto walls with UV tile (6.0' W x 0.67' H) -> 2 lap courses = ~4" Charter Oak lap, 6 boards = 1.0' B&B
+    //   texRenoAdd  maps onto walls with UV tile (5.0' W x 0.38' H) -> 1 lap course  = 4.5" Charter Oak lap, 5 boards = 1.0' B&B
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const n = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function shadeRgb([r, g, b], factor) {
+      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+      if (factor >= 0) {
+        return `rgb(${clamp(r + (255 - r) * factor)},${clamp(g + (255 - g) * factor)},${clamp(b + (255 - b) * factor)})`;
+      }
+      const m = 1 + factor;
+      return `rgb(${clamp(r * m)},${clamp(g * m)},${clamp(b * m)})`;
+    }
+
+    function paintRenoSidingCanvas(canvas, hexColor, profile, lapCourses, battenCount) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const rgb = hexToRgb(hexColor);
+
+      if (profile === 'lap') {
+        // Alside Charter Oak Double 4-1/2" Clapboard Lap Siding
+        const ch = h / lapCourses;
+        for (let c = 0; c < lapCourses; c++) {
+          const y0 = c * ch;
+          const grad = ctx.createLinearGradient(0, y0, 0, y0 + ch);
+          grad.addColorStop(0.0,  shadeRgb(rgb, 0.14));
+          grad.addColorStop(0.14, shadeRgb(rgb, 0.02));
+          grad.addColorStop(0.82, shadeRgb(rgb, -0.03));
+          grad.addColorStop(0.93, shadeRgb(rgb, -0.18));
+          grad.addColorStop(1.0,  shadeRgb(rgb, -0.36));
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, y0, w, ch);
+        }
+      } else {
+        // Alside Vertical Board & Batten
+        const bw = w / battenCount;
+        for (let i = 0; i < battenCount; i++) {
+          const x = i * bw;
+          const g = ctx.createLinearGradient(x, 0, x + bw, 0);
+          g.addColorStop(0.0,  shadeRgb(rgb, -0.13));
+          g.addColorStop(0.14, shadeRgb(rgb, 0.03));
+          g.addColorStop(0.86, shadeRgb(rgb, -0.02));
+          g.addColorStop(1.0,  shadeRgb(rgb, -0.18));
+          ctx.fillStyle = g;
+          ctx.fillRect(x, 0, bw, h);
+          // Raised batten strip
+          ctx.fillStyle = shadeRgb(rgb, -0.32);
+          ctx.fillRect(x + bw - 5.5, 0, 1.5, h);
+          ctx.fillStyle = shadeRgb(rgb, 0.11);
+          ctx.fillRect(x + bw - 4.0, 0, 3.5, h);
+          ctx.fillStyle = shadeRgb(rgb, -0.35);
+          ctx.fillRect(x + bw - 0.5, 0, 1.5, h);
+        }
+      }
+    }
+
+    const canvasRenoMain = document.createElement('canvas');
+    canvasRenoMain.width = 256; canvasRenoMain.height = 128;
+    const canvasRenoAdd = document.createElement('canvas');
+    canvasRenoAdd.width = 256; canvasRenoAdd.height = 128;
+
+    const texRenoMain = new THREE.CanvasTexture(canvasRenoMain);
+    const texRenoAdd  = new THREE.CanvasTexture(canvasRenoAdd);
+    [texRenoMain, texRenoAdd].forEach((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+    });
+    paintRenoSidingCanvas(canvasRenoMain, '#67747c', 'lap', 2, 6);
+    paintRenoSidingCanvas(canvasRenoAdd,  '#67747c', 'lap', 1, 5);
+
+    const texShingles = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#63483e';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 8, rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rh;
+        let x = -(r % 2) * 28;
+        while (x < w) {
+          const tabW = 36 + ((x * 13 + r * 29) & 15);
+          const shade = ((x * 7 + r * 19) % 5) - 2;
+          ctx.fillStyle = `rgb(${99 + shade * 5},${72 + shade * 4},${62 + shade * 3})`;
+          ctx.fillRect(x + 1, y + 2, tabW - 2, rh - 3);
+          ctx.fillStyle = 'rgba(28,18,14,0.38)';
+          ctx.fillRect(x, y + rh - 2.5, tabW, 2.5);
+          x += tabW;
+        }
+      }
+    });
+
+    const texBrick = makeCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#c2c0b8';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 6, rh = h / rows, bw = w / 2;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (bw * 0.5);
+        for (let c = -1; c < 3; c++) {
+          const shade = ((r * 11 + c * 7) % 3) * 6;
+          ctx.fillStyle = `rgb(${143 + shade},${65 + shade / 2},${50 + shade / 2})`;
+          ctx.fillRect(c * bw + off + 2, r * rh + 2, bw - 4, rh - 4);
+        }
+      }
+    });
+
+    const texPargedGray = makeCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#979890';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 220; i++) {
+        const gx = (i * 53) % w, gy = (i * 97) % h;
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(40,38,32,0.06)';
+        ctx.fillRect(gx, gy, 10, 6);
+      }
+    });
+
+    const texLattice = makeCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#364d2b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ecefe9';
+      ctx.lineWidth = 10;
+      for (let i = -h; i < w + h; i += 32) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, h); ctx.lineTo(i + h, 0); ctx.stroke();
+      }
+    });
+
+    const texSolar = makeCanvasTexture(128, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#151921';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(120, 150, 195, 0.22)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 6; i++) {
+        ctx.beginPath(); ctx.moveTo((w / 6) * i, 4); ctx.lineTo((w / 6) * i, h - 4); ctx.stroke();
+      }
+      for (let j = 1; j < 12; j++) {
+        ctx.beginPath(); ctx.moveTo(4, (h / 12) * j); ctx.lineTo(w - 4, (h / 12) * j); ctx.stroke();
+      }
+      ctx.strokeStyle = '#0c0e12';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(0, 0, w, h);
+    });
+    texSolar.wrapS = texSolar.wrapT = THREE.ClampToEdgeWrapping;
+
+    function applyWorldUVs(geom, tileW = 4.0, tileH = 0.67) {
+      const nonIndexed = geom.index ? geom.toNonIndexed() : geom;
+      nonIndexed.computeVertexNormals();
+      const pos = nonIndexed.attributes.position;
+      const norm = nonIndexed.attributes.normal;
+      const uvs = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i)), nz = Math.abs(norm.getZ(i));
+        let u, v;
+        if (ny > nx && ny > nz) { u = x / tileW; v = z / tileH; }
+        else if (nx > nz)       { u = z / tileW; v = y / tileH; }
+        else                    { u = x / tileW; v = y / tileH; }
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
+      }
+      nonIndexed.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      return nonIndexed;
+    }
+
+    // =========================================================================
+    // 4. MATERIALS (Matched to Back/Side Ground Photos + Front Street View)
+    // =========================================================================
+    const allMaterials = [];
+    function regMat(m) { allMaterials.push(m); return m; }
+
+    const matMainSiding  = regMat(new THREE.MeshStandardMaterial({ map: texWideSiding, roughness: 0.72 }));
+    const matAddSiding   = regMat(new THREE.MeshStandardMaterial({ map: texNarrowSiding, roughness: 0.68 }));
+    const matTrim        = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.5 }));
+    const matDoorHood    = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
+    const matWhiteSash   = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
+    const matGutterTrim  = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
+    const matWinCasing   = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.5 }));
+    const matLeftCasing  = regMat(new THREE.MeshStandardMaterial({ color: 0xcfd5dc, roughness: 0.55 }));
+    const matOtherDoors  = regMat(new THREE.MeshStandardMaterial({ color: 0xf3f5f1, roughness: 0.48 }));
+    const matRenoBlack   = regMat(new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.46, metalness: 0.08 }));
+    const matRenoDoor    = regMat(new THREE.MeshStandardMaterial({ color: 0x2e6578, roughness: 0.42, metalness: 0.05 }));
+    const matSoffitGlow  = regMat(new THREE.MeshBasicMaterial({ color: 0xffe4a8 }));
+    const matRoof        = regMat(new THREE.MeshStandardMaterial({ map: texShingles, roughness: 0.88 }));
+    const matFoundGray   = regMat(new THREE.MeshStandardMaterial({ map: texPargedGray, roughness: 0.92 }));
+    const matFoundBrown  = regMat(new THREE.MeshStandardMaterial({ color: 0x5c4335, roughness: 0.88 }));
+    const matBrick       = regMat(new THREE.MeshStandardMaterial({ map: texBrick, roughness: 0.88 }));
+    const matConcrete    = regMat(new THREE.MeshStandardMaterial({ color: 0xc5c7c0, roughness: 0.88 }));
+    const matPatioLower  = regMat(new THREE.MeshStandardMaterial({ color: 0xbabdB6, roughness: 0.9 }));
+    const matAsphalt     = regMat(new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92 }));
+    const matLawn        = regMat(new THREE.MeshStandardMaterial({ color: 0x598241, roughness: 0.95 }));
+    const matLawnLot     = regMat(new THREE.MeshStandardMaterial({ color: 0x5f8a46, roughness: 0.95 }));
+    const matMulch       = regMat(new THREE.MeshStandardMaterial({ color: 0x453528, roughness: 0.96 }));
+    const matGlass       = regMat(new THREE.MeshStandardMaterial({ color: 0x32495e, roughness: 0.12, metalness: 0.38 }));
+    const matWinInnerBg  = regMat(new THREE.MeshStandardMaterial({ color: 0x1d2733, roughness: 0.85 }));
+    const matStormDark   = regMat(new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.45 }));
+    const matShutterMain = regMat(new THREE.MeshStandardMaterial({ color: 0x5e2d22, roughness: 0.65 }));
+    const matShutterAdd  = regMat(new THREE.MeshStandardMaterial({ color: 0x7b564c, roughness: 0.68 }));
+    const matSolarTop    = regMat(new THREE.MeshStandardMaterial({ map: texSolar, roughness: 0.22, metalness: 0.45 }));
+    const matSolarFrame  = regMat(new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.4, metalness: 0.6 }));
+    const matUtilGray    = regMat(new THREE.MeshStandardMaterial({ color: 0x7e838a, roughness: 0.45, metalness: 0.35 }));
+    const matUtilBeige   = regMat(new THREE.MeshStandardMaterial({ color: 0x9b9586, roughness: 0.6, metalness: 0.2 }));
+    const matUtilRed     = regMat(new THREE.MeshStandardMaterial({ color: 0xb92b27, roughness: 0.4 }));
+    const matGalvanized  = regMat(new THREE.MeshStandardMaterial({ color: 0xa4acb4, roughness: 0.4, metalness: 0.55 }));
+    const matLattice     = regMat(new THREE.MeshStandardMaterial({ map: texLattice, roughness: 0.8 }));
+    const matTanFence    = regMat(new THREE.MeshStandardMaterial({ color: 0xc8ba9e, roughness: 0.7 }));
+
+    // Scene Layer Groups
+    const siteGroup    = new THREE.Group();
+    const houseGroup   = new THREE.Group();
+    const solarGroup   = new THREE.Group();
+    const utilsGroup   = new THREE.Group();
+    const treesGroup   = new THREE.Group();
+    const lotGroup     = new THREE.Group();
+    const dimsGroup    = new THREE.Group();
+    const measureGroup = new THREE.Group();
+    const currentEntryGroup = new THREE.Group();
+    const renoEntryGroup    = new THREE.Group();
+    renoEntryGroup.visible = false;
+    houseGroup.add(currentEntryGroup, renoEntryGroup);
+    scene.add(siteGroup, houseGroup, solarGroup, utilsGroup, treesGroup, lotGroup, dimsGroup, measureGroup);
+
+    const raycastTargets = [];
+    const shutterGroups = [];
+    const leftWingShutterGroups = [];
+    function addShadowMesh(geom, mat, parent = houseGroup, registerPick = true) {
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      if (registerPick) raycastTargets.push(mesh);
+      return mesh;
+    }
+
+    function makeWorldBox(w, h, d, cx, cy, cz, mat, tileW = 4, tileH = 0.67, parent = houseGroup) {
+      let g = new THREE.BoxGeometry(w, h, d);
+      g.translate(cx, cy, cz);
+      g = applyWorldUVs(g, tileW, tileH);
+      return addShadowMesh(g, mat, parent);
+    }
+
+    function createZSlopeRoof({ x0, x1, zStart, yStart, zEnd, yEnd, thickness = 0.42 }) {
+      const dz = zEnd - zStart, dy = yEnd - yStart;
+      const len = Math.hypot(dz, dy), width = x1 - x0;
+      const group = new THREE.Group();
+
+      let topG = new THREE.BoxGeometry(width, thickness * 0.35, len);
+      topG = applyWorldUVs(topG, 3.0, 3.0);
+      const topM = new THREE.Mesh(topG, matRoof);
+      topM.position.y = thickness * 0.325;
+      topM.castShadow = topM.receiveShadow = true;
+
+      const fasciaM = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, thickness * 0.68, len + 0.04), matGutterTrim);
+      fasciaM.position.y = -thickness * 0.16;
+      fasciaM.castShadow = fasciaM.receiveShadow = true;
+      group.add(fasciaM, topM);
+
+      const zAxis = new THREE.Vector3(0, dy / len, dz / len);
+      const xAxis = new THREE.Vector3(1, 0, 0);
+      const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+      if (yAxis.y < 0) { yAxis.negate(); xAxis.negate(); }
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      group.position.set((x0 + x1) * 0.5, (yStart + yEnd) * 0.5, (zStart + zEnd) * 0.5);
+
+      houseGroup.add(group);
+      raycastTargets.push(topM, fasciaM);
+      return group;
+    }
+
+    function createXSlopeRoof({ xHigh, yHigh, xLow, yLow, z0, z1, thickness = 0.42 }) {
+      const dx = xLow - xHigh, dy = yLow - yHigh;
+      const len = Math.hypot(dx, dy), depth = z1 - z0;
+      const group = new THREE.Group();
+
+      let topG = new THREE.BoxGeometry(len, thickness * 0.35, depth);
+      topG = applyWorldUVs(topG, 3.0, 3.0);
+      const topM = new THREE.Mesh(topG, matRoof);
+      topM.position.y = thickness * 0.325;
+      topM.castShadow = topM.receiveShadow = true;
+
+      const fasciaM = new THREE.Mesh(new THREE.BoxGeometry(len + 0.04, thickness * 0.68, depth + 0.04), matGutterTrim);
+      fasciaM.position.y = -thickness * 0.16;
+      fasciaM.castShadow = fasciaM.receiveShadow = true;
+      group.add(fasciaM, topM);
+
+      const xAxis = new THREE.Vector3(dx / len, dy / len, 0);
+      const zAxis = new THREE.Vector3(0, 0, 1);
+      const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+      if (yAxis.y < 0) { yAxis.negate(); zAxis.negate(); }
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      group.position.set((xHigh + xLow) * 0.5, (yHigh + yLow) * 0.5, (z0 + z1) * 0.5);
+
+      houseGroup.add(group);
+      raycastTargets.push(topM, fasciaM);
+      return group;
+    }
+
+    function addWindow({
+      x, y, z, w, h, facing = 'front',
+      shutters = false, shutterMat = matShutterMain, shutterW = 1.05, panesHorizontal = 1,
+      casingMat = matWinCasing, trimWidth = 0.28, shutterList = shutterGroups
+    }) {
+      const g = new THREE.Group();
+      const trimT = trimWidth;
+      const casing = new THREE.Mesh(new THREE.BoxGeometry(w + trimT * 2, h + trimT * 2, 0.20), casingMat);
+      const dripCap = new THREE.Mesh(new THREE.BoxGeometry(w + trimT * 2 + 0.14, 0.12, 0.28), casingMat);
+      dripCap.position.set(0, h * 0.5 + trimT + 0.03, 0.04);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + trimT * 2 + 0.18, 0.15, 0.34), casingMat);
+      sill.position.set(0, -h * 0.5 - trimT * 0.5, 0.07);
+
+      const sashOuter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.23), matWhiteSash);
+      const innerRecess = new THREE.Mesh(new THREE.BoxGeometry(w - 0.26, h - 0.26, 0.24), matWinInnerBg);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.26, h - 0.26, 0.255), matGlass);
+      glass.position.z = 0.01;
+      g.add(casing, dripCap, sill, sashOuter, innerRecess, glass);
+
+      if (panesHorizontal === 1) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.13, 0.29), matWhiteSash);
+        rail.position.z = 0.02;
+        g.add(rail);
+      } else {
+        const mull = new THREE.Mesh(new THREE.BoxGeometry(0.18, h - 0.04, 0.29), matWhiteSash);
+        mull.position.z = 0.02;
+        g.add(mull);
+      }
+
+      if (shutters) {
+        const sg = new THREE.Group();
+        const shH = h + trimT * 1.4;
+        const shL = new THREE.Mesh(new THREE.BoxGeometry(shutterW, shH, 0.15), shutterMat);
+        shL.position.set(-(w * 0.5 + trimT + shutterW * 0.5 + 0.06), 0, 0.05);
+        const shR = shL.clone();
+        shR.position.x = -shL.position.x;
+        const barL = new THREE.Mesh(new THREE.BoxGeometry(shutterW - 0.14, 0.13, 0.19), shutterMat);
+        barL.position.copy(shL.position);
+        const barR = barL.clone();
+        barR.position.copy(shR.position);
+        shL.castShadow = shR.castShadow = true;
+        sg.add(shL, shR, barL, barR);
+        shutterList.push(sg);
+        g.add(sg);
+      }
+
+      g.position.set(x, y, z);
+      if (facing === 'rear') g.rotation.y = Math.PI;
+      else if (facing === 'left') g.rotation.y = -Math.PI * 0.5;
+      else if (facing === 'right') g.rotation.y = Math.PI * 0.5;
+      houseGroup.add(g);
+      return g;
+    }
+
+    // =========================================================================
+    // 5. SITE, EXACT 6-VERTEX DEED PARCEL, WARREN ST, DRIVEWAY & 2-TIER PATIO
+    // =========================================================================
+    const groundBase = new THREE.Mesh(new THREE.PlaneGeometry(580, 580), matLawn);
+    groundBase.rotation.x = -Math.PI * 0.5;
+    groundBase.position.y = -0.18;
+    groundBase.receiveShadow = true;
+    siteGroup.add(groundBase);
+
+    // Official 6-Corner Deed Parcel (Instrument #200817628 & 1941 Plan Book 3, Page 55):
+    //   C1 (Beginning, Warren St @ Lot 391): (-34.0, +25.0)
+    //   C2 (100.00' N 60 E along Lot 391):   (-34.0, -75.0)
+    //   C3 (20.00' S 30 E along Lot 393):    (-14.0, -75.0)
+    //   C4 (36.47' N 60 E along Lot 393):    (-14.0, -111.47)
+    //   C5 (58.00' S 30 E along Lot 394):    (+44.0, -111.47)
+    //   C6 (136.47' along Borough Line):     (+42.0, +25.0)  [76.00' along Warren St to C1]
+    const parcelCorners = [
+      new THREE.Vector3(-34.0, 0.22,  25.0),
+      new THREE.Vector3(-34.0, 0.22, -75.0),
+      new THREE.Vector3(-14.0, 0.22, -75.0),
+      new THREE.Vector3(-14.0, 0.22, -111.47),
+      new THREE.Vector3( 44.0, 0.22, -111.47),
+      new THREE.Vector3( 42.0, 0.22,  25.0)
+    ];
+
+    // Subtle highlighted parcel lawn pad
+    {
+      const pShape = new THREE.Shape();
+      // Shape(x, -z) rotated -90 deg around X maps (x, y_2d) -> (x, 0, -y_2d)
+      pShape.moveTo(-34.0, -25.0);
+      pShape.lineTo(-34.0,  75.0);
+      pShape.lineTo(-14.0,  75.0);
+      pShape.lineTo(-14.0,  111.47);
+      pShape.lineTo( 44.0,  111.47);
+      pShape.lineTo( 42.0, -25.0);
+      pShape.closePath();
+      const pGeom = new THREE.ExtrudeGeometry(pShape, { depth: 0.14, bevelEnabled: false });
+      pGeom.rotateX(-Math.PI * 0.5);
+      pGeom.translate(0, -0.15, 0);
+      addShadowMesh(pGeom, matLawnLot, siteGroup, false);
+    }
+
+    // Public Concrete Sidewalk (Z: +25.0 to +29.0), Verge (+29.0 to +33.5), Curb & Warren St (+33.5 to +61.5)
+    makeWorldBox(210, 0.22, 4.0, 4, -0.05, 27.0, matConcrete, 8, 8, siteGroup);
+    makeWorldBox(210, 0.44, 0.6, 4, -0.12, 33.6, matConcrete, 8, 8, siteGroup);
+    makeWorldBox(210, 0.3, 28.0, 4, -0.35, 47.8, matAsphalt, 12, 12, siteGroup);
+
+    // Concrete Driveway with Right Parking Flare & Street Apron (X: -31.0 to -12.2, Z: -1.0 to +25.0)
+    {
+      const dShape = new THREE.Shape();
+      dShape.moveTo(-31.0,  1.0);
+      dShape.lineTo(-12.2,  1.0);
+      dShape.quadraticCurveTo(-12.5, -11.5, -18.0, -25.0);
+      dShape.lineTo(-31.0, -25.0);
+      dShape.closePath();
+      const dGeom = new THREE.ExtrudeGeometry(dShape, { depth: 0.2, bevelEnabled: false });
+      dGeom.rotateX(-Math.PI * 0.5);
+      dGeom.translate(0, -0.02, 0);
+      addShadowMesh(dGeom, matConcrete, siteGroup);
+
+      const aShape = new THREE.Shape();
+      aShape.moveTo(-31.0, -29.0);
+      aShape.lineTo(-18.0, -29.0);
+      aShape.lineTo(-16.2, -33.5);
+      aShape.lineTo(-32.6, -33.5);
+      aShape.closePath();
+      const aGeom = new THREE.ExtrudeGeometry(aShape, { depth: 0.18, bevelEnabled: false });
+      aGeom.rotateX(-Math.PI * 0.5);
+      aGeom.translate(0, -0.06, 0);
+      addShadowMesh(aGeom, matConcrete, siteGroup);
+    }
+
+    // Front Concrete Walkway aligned to asymmetric front door at X = -1.65 (Z=+5.6 to sidewalk Z=+25.0)
+    {
+      const wShape = new THREE.Shape();
+      wShape.moveTo(-3.40, -5.6);
+      wShape.lineTo( 0.10, -5.6);
+      wShape.lineTo( 0.10, -25.0);
+      wShape.lineTo(-6.65, -25.0);
+      wShape.lineTo(-3.40, -21.2);
+      wShape.closePath();
+      const wGeom = new THREE.ExtrudeGeometry(wShape, { depth: 0.19, bevelEnabled: false });
+      wGeom.rotateX(-Math.PI * 0.5);
+      wGeom.translate(0, -0.01, 0);
+      addShadowMesh(wGeom, matConcrete, siteGroup);
+    }
+
+    // Two-Section Contiguous Poured Concrete Backyard Patio (Verified in 20261224_113107.jpg)
+    //   Upper slab behind Main Cape Cod back door & electric meters (12.6' W x 11.0' D, Y top = +0.58')
+    makeWorldBox(12.6, 0.72, 11.0, -6.7, 0.22, -29.5, matConcrete, 6, 6, siteGroup);
+    //   Two stone stepping pads off SE edge of upper patio
+    makeWorldBox(1.8, 0.18, 1.5, 1.0, 0.04, -35.8, matPatioLower, 3, 3, siteGroup);
+    makeWorldBox(1.8, 0.18, 1.5, 1.4, 0.04, -38.0, matPatioLower, 3, 3, siteGroup);
+    //   Lower slab (~3" step-down) behind NNW Wing French patio doors (12.2' W x 10.5' D, Y top = +0.33')
+    makeWorldBox(12.2, 0.48, 10.5, -19.1, 0.09, -29.25, matPatioLower, 6, 6, siteGroup);
+
+    // Mulched foundation planting beds (front/rear of 2001 SSE addition)
+    makeWorldBox(17.8, 0.12, 3.4, 20.9, 0.0, -0.3, matMulch, 6, 6, siteGroup);
+    makeWorldBox(17.8, 0.12, 3.6, 20.9, 0.0, -19.3, matMulch, 6, 6, siteGroup);
+
+    // =========================================================================
+    // 6. BLOCK A — CENTER MAIN HOUSE (1942 1.5-Story Cape Cod: 24.4' W x 24.0' D)
+    //    X: [-12.2, +12.2], Z: [-24.0, 0.0], Eave: +10.5', True 12:12 Ridge: +22.55'
+    //    Calibrated directly against 6-panel 20.16' solar array & Front Screenshot 165555.png
+    // =========================================================================
+    makeWorldBox(24.4, 2.25, 12.0, 0, 0.625, -6.0,  matFoundGray,  3, 3);
+    makeWorldBox(24.4, 2.35, 12.0, 0, 0.675, -18.0, matFoundBrown, 3, 3);
+
+    // 1st-floor walls (+1.75' to +10.5' = 8.75' / 13 courses of 8" aluminum lap siding)
+    makeWorldBox(24.4, 8.75, 24.0, 0, 6.125, -12.0, matMainSiding, 6.0, 0.67);
+
+    // Upper Gable + Nearly Full-Width Rear Shed Dormer (21.6' W, leaving 1.4' pork-chop returns at corners)
+    function buildCapeUpperSlice(xStart, xEnd, withRearShedDormer) {
+      const s = new THREE.Shape();
+      s.moveTo(0, 10.5);       // Front eave (Z = 0)
+      s.lineTo(12.0, 22.55);   // Main 12:12 ridge (Z = -12.0, +22.55')
+      if (withRearShedDormer) {
+        s.lineTo(12.4, 22.15); // Shed dormer upper junction
+        s.lineTo(24.0, 17.6);  // Rear 2nd-story shed dormer wall top (Z = -24.0, +17.6')
+        s.lineTo(24.0, 10.5);
+      } else {
+        s.lineTo(24.0, 10.5);
+      }
+      s.closePath();
+
+      let g = new THREE.ExtrudeGeometry(s, { depth: xEnd - xStart, bevelEnabled: false });
+      g.rotateY(Math.PI * 0.5);
+      g.translate(xStart, 0, 0);
+      g = applyWorldUVs(g, 6.0, 0.67);
+      addShadowMesh(g, matMainSiding);
+    }
+    buildCapeUpperSlice(-12.2, -10.8, false);
+    buildCapeUpperSlice(-10.8,  10.8, true);
+    buildCapeUpperSlice( 10.8,  12.2, false);
+
+    // Main Cape Cod Front (WSW) Roof Slope (12:12 pitch = 45 deg, split lower eave overhang around flush dormers!)
+    const mainSlopeRate = 12.05 / 12.0;
+    createZSlopeRoof({
+      x0: -12.75, x1: 12.75,
+      zStart: -0.05, yStart: 10.5 + 0.05 * mainSlopeRate,
+      zEnd: -12.0,   yEnd: 22.55,
+      thickness: 0.42
+    });
+    // 3 Split Front Lower Eave Overhangs (interrupted by the two flush eave-breaking dormers at X = ±6.65!)
+    [[-12.75, -8.58], [-4.72, 4.72], [8.58, 12.75]].forEach(([ex0, ex1]) => {
+      createZSlopeRoof({
+        x0: ex0, x1: ex1,
+        zStart: 0.52,  yStart: 10.5 - 0.52 * mainSlopeRate,
+        zEnd:  -0.05,  yEnd:   10.5 + 0.05 * mainSlopeRate,
+        thickness: 0.40
+      });
+      makeWorldBox(ex1 - ex0 + 0.06, 0.34, 0.32, (ex0 + ex1) * 0.5, 10.18, 0.62, matGutterTrim);
+    });
+    // Diagonal front gutter leader pipe from right end of center gutter across under Right Dormer to SE corner (165555.png!)
+    makeWorldBox(0.18, 0.95, 0.18, 4.35, 9.62, 0.25, matGutterTrim);
+    {
+      const diagLeader = new THREE.Mesh(new THREE.BoxGeometry(7.75, 0.18, 0.18), matGutterTrim);
+      diagLeader.position.set(8.2, 8.95, 0.12);
+      diagLeader.rotation.z = -0.065;
+      houseGroup.add(diagLeader);
+    }
+    makeWorldBox(0.22, 9.1, 0.22, 12.08, 4.55, 0.12, matGutterTrim);
+
+    // Rear Pork-Chop Steep Roof Strips at NNW & SSE Gable Ends (1.4' + 0.55' overhang)
+    createZSlopeRoof({
+      x0: -12.75, x1: -10.75,
+      zStart: -12.0, yStart: 22.55,
+      zEnd: -24.95,  yEnd: 10.5 - mainSlopeRate * 0.95,
+      thickness: 0.42
+    });
+    createZSlopeRoof({
+      x0: 10.75, x1: 12.75,
+      zStart: -12.0, yStart: 22.55,
+      zEnd: -24.95,  yEnd: 10.5 - mainSlopeRate * 0.95,
+      thickness: 0.42
+    });
+    makeWorldBox(2.05, 0.40, 1.1, -11.75, 10.25, -24.5, matGutterTrim);
+    makeWorldBox(2.05, 0.40, 1.1,  11.75, 10.25, -24.5, matGutterTrim);
+
+    // Rear Shed Dormer Low-Pitch Roof
+    createZSlopeRoof({
+      x0: -11.15, x1: 11.15,
+      zStart: -12.0, yStart: 22.38,
+      zEnd: -24.8,   yEnd: 17.4,
+      thickness: 0.38
+    });
+    makeWorldBox(22.4, 0.34, 0.32, 0, 17.42, -24.9, matGutterTrim);
+    makeWorldBox(0.24, 17.5, 0.24, 11.98, 8.75, -24.15, matGutterTrim);
+    const ventPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.5, 8), matUtilGray);
+    ventPipe.position.set(1.2, 21.8, -15.5);
+    houseGroup.add(ventPipe);
+
+    // Two Wall-Flush Eave-Breaking Front Gabled Dormers (centered at X = -6.65 and X = +6.65, verified in 165555.png!)
+    function addFrontDormer(cx) {
+      const hw = 1.92; // 3.84' sleek width
+      const zFront = 0.0; // FLUSH with front 1st-floor wall!
+      const yBase = 10.2;
+      const yEave = 14.25, yPeak = 16.25, zBack = -6.1;
+
+      makeWorldBox(hw * 2, yEave - yBase, zFront - zBack, cx, (yBase + yEave) * 0.5, (zFront + zBack) * 0.5, matMainSiding, 4, 0.55);
+
+      const pShape = new THREE.Shape();
+      pShape.moveTo(-hw, yEave);
+      pShape.lineTo(hw, yEave);
+      pShape.lineTo(0, yPeak);
+      pShape.closePath();
+      let pGeom = new THREE.ExtrudeGeometry(pShape, { depth: zFront - zBack, bevelEnabled: false });
+      pGeom.translate(cx, 0, zBack);
+      pGeom = applyWorldUVs(pGeom, 4, 0.55);
+      addShadowMesh(pGeom, matMainSiding);
+
+      makeWorldBox(hw * 2 + 0.36, 0.22, 0.28, cx, yEave + 0.04, zFront + 0.14, matGutterTrim);
+
+      const rw = hw + 0.38;
+      const rLen = (zFront + 0.42) - (zBack - 0.2);
+      const rSlopeLen = Math.hypot(rw, yPeak - (yEave - 0.15));
+      const rAngle = Math.atan2(yPeak - (yEave - 0.15), rw);
+
+      [-1, 1].forEach((side) => {
+        let rg = new THREE.BoxGeometry(rSlopeLen, 0.26, rLen);
+        rg = applyWorldUVs(rg, 2.5, 2.5);
+        const rm = new THREE.Mesh(rg, matRoof);
+        rm.position.set(cx + side * (rw * 0.5), (yPeak + yEave - 0.15) * 0.5 + 0.08, (zFront + 0.42 + zBack - 0.2) * 0.5);
+        rm.rotation.z = -side * rAngle;
+        rm.castShadow = rm.receiveShadow = true;
+        houseGroup.add(rm);
+        raycastTargets.push(rm);
+
+        const tm = new THREE.Mesh(new THREE.BoxGeometry(rSlopeLen + 0.06, 0.24, 0.24), matGutterTrim);
+        tm.position.set(rm.position.x, rm.position.y - 0.04, zFront + 0.38);
+        tm.rotation.z = rm.rotation.z;
+        houseGroup.add(tm);
+      });
+
+      addWindow({ x: cx, y: 12.1, z: zFront + 0.03, w: 2.0, h: 3.15, facing: 'front', trimWidth: 0.26 });
+    }
+    addFrontDormer(-6.65);
+    addFrontDormer( 6.65);
+
+    // Exterior Red-Brick Chimney on NNW Gable Wall (X: -13.75 to -12.2, rising ~2.1' above +22.55' ridge)
+    makeWorldBox(1.55, 14.2, 2.5, -12.97, 17.5, -4.0, matBrick, 1.35, 1.35);
+    makeWorldBox(1.8,  0.3,  2.75, -12.97, 24.75, -4.0, matConcrete, 2, 2);
+    makeWorldBox(0.85, 0.55, 1.2,  -12.97, 25.15, -4.0, matShutterMain, 2, 2);
+
+    // Dynamic "606" plaque texture so house numbers stay high-contrast on light or dark door hoods
+    const houseNumPlaqueUpdater = [];
+    function paintHouseNumPlaque(hexBg) {
+      const [r, g, b] = hexToRgb(hexBg);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const textCol = lum < 132 ? '#f3f5f1' : '#181b20';
+      houseNumPlaqueUpdater.forEach(({ canvas, tex, num }) => {
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = hexBg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = textCol;
+        ctx.font = 'bold 56px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(num, canvas.width / 2, canvas.height / 2 + 4);
+        tex.needsUpdate = true;
+      });
+    }
+
+    // Reusable Bracketed Gabled Door Hood Builder (used for both Front "606" Hood & Rear Patio Door Hood!)
+    function addBracketedGableHood({ cx, cz, dirZ = 1, width = 4.75, proj = 2.85, yEave = 8.95, yPeak = 10.18, houseNumber = '' }) {
+      makeWorldBox(width, 0.42, proj, cx, yEave - 0.18, cz + dirZ * (proj * 0.5), matDoorHood);
+      makeWorldBox(width - 0.22, 0.24, 0.14, cx, yEave - 0.44, cz + dirZ * (proj - 0.14), matDoorHood);
+
+      const pShape = new THREE.Shape();
+      pShape.moveTo(-width * 0.5, yEave);
+      pShape.lineTo( width * 0.5, yEave);
+      pShape.lineTo(0, yPeak);
+      pShape.closePath();
+      const pGeom = new THREE.ExtrudeGeometry(pShape, { depth: proj, bevelEnabled: false });
+      pGeom.translate(cx, 0, dirZ > 0 ? cz : cz - proj);
+      addShadowMesh(pGeom, matDoorHood);
+
+      if (houseNumber) {
+        const numCanvas = document.createElement('canvas');
+        numCanvas.width = 256; numCanvas.height = 96;
+        const numTex = new THREE.CanvasTexture(numCanvas);
+        numTex.colorSpace = THREE.SRGBColorSpace;
+        numTex.wrapS = numTex.wrapT = THREE.ClampToEdgeWrapping;
+        houseNumPlaqueUpdater.push({ canvas: numCanvas, tex: numTex, num: houseNumber });
+        paintHouseNumPlaque('#f3f5f1');
+
+        const numPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.35, 0.50),
+          new THREE.MeshStandardMaterial({ map: numTex, roughness: 0.48 })
+        );
+        numPlane.position.set(cx, (yEave + yPeak) * 0.495, cz + dirZ * (proj + 0.03));
+        if (dirZ < 0) numPlane.rotation.y = Math.PI;
+        houseGroup.add(numPlane);
+      }
+
+      const halfSpan = width * 0.5 + 0.22;
+      const hSlope = Math.hypot(halfSpan, yPeak - yEave + 0.1);
+      const hAng = Math.atan2(yPeak - yEave + 0.1, halfSpan);
+      [-1, 1].forEach((side) => {
+        let rg = new THREE.BoxGeometry(hSlope, 0.20, proj + 0.24);
+        rg = applyWorldUVs(rg, 2, 2);
+        const rm = new THREE.Mesh(rg, matRoof);
+        rm.position.set(cx + side * (halfSpan * 0.49), (yEave + yPeak) * 0.5 + 0.09, cz + dirZ * (proj * 0.52));
+        rm.rotation.z = -side * hAng;
+        rm.castShadow = true;
+        houseGroup.add(rm);
+
+        // Gable rake fascia trim along front/outer edge of hood roof
+        const rakeTrim = new THREE.Mesh(new THREE.BoxGeometry(hSlope + 0.04, 0.18, 0.18), matDoorHood);
+        rakeTrim.position.set(rm.position.x, rm.position.y - 0.04, cz + dirZ * (proj + 0.08));
+        rakeTrim.rotation.z = rm.rotation.z;
+        houseGroup.add(rakeTrim);
+      });
+
+      [-(width * 0.5 - 0.46), (width * 0.5 - 0.46)].forEach((dx) => {
+        makeWorldBox(0.20, 1.55, 0.22, cx + dx, yEave - 1.12, cz + dirZ * 0.14, matDoorHood);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.95), matDoorHood);
+        brace.position.set(cx + dx, yEave - 1.02, cz + dirZ * 0.98);
+        brace.rotation.x = dirZ * 0.58;
+        houseGroup.add(brace);
+      });
+    }
+
+    // Front Entry — Asymmetrically offset LEFT to X = -1.65 (Verified in 165555.png & 113449.jpg!)
+    {
+      const doorX = -1.65;
+
+      makeWorldBox(3.30, 6.85, 0.26, doorX, 5.20, 0.05, matStormDark, 4, 0.67, currentEntryGroup);
+      makeWorldBox(2.76, 6.45, 0.32, doorX, 5.08, 0.09, matWhiteSash, 4, 0.67, currentEntryGroup);
+
+      const fanShape = new THREE.Shape();
+      fanShape.absarc(0, 0, 0.82, 0, Math.PI, false);
+      fanShape.closePath();
+      const fanMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(fanShape, { depth: 0.08, bevelEnabled: false }), matGlass);
+      fanMesh.position.set(doorX, 7.05, 0.24);
+      currentEntryGroup.add(fanMesh);
+
+      addBracketedGableHood({
+        cx: doorX, cz: 0.0, dirZ: 1,
+        width: 4.75, proj: 2.85, yEave: 9.02, yPeak: 10.22,
+        houseNumber: '606'
+      });
+
+      makeWorldBox(4.6, 1.75, 3.6, doorX, 0.875, 1.8, matConcrete, 4, 4);
+      makeWorldBox(4.1, 1.30, 0.95, doorX, 0.65,  4.05, matConcrete, 4, 4);
+      makeWorldBox(4.1, 0.86, 0.95, doorX, 0.43,  4.85, matConcrete, 4, 4);
+      makeWorldBox(4.1, 0.43, 0.95, doorX, 0.215, 5.65, matConcrete, 4, 4);
+
+      [-1.98, 1.98].forEach((rx) => {
+        makeWorldBox(0.09, 2.6, 0.09, doorX + rx, 3.05, 0.4, matWhiteSash);
+        makeWorldBox(0.09, 2.6, 0.09, doorX + rx, 3.05, 3.45, matWhiteSash);
+        makeWorldBox(0.09, 2.6, 0.09, doorX + rx, 1.70, 5.85, matWhiteSash);
+        makeWorldBox(0.09, 0.09, 3.15, doorX + rx, 4.32, 1.92, matWhiteSash);
+        const diagRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 2.75), matWhiteSash);
+        diagRail.position.set(doorX + rx, 3.68, 4.65);
+        diagRail.rotation.x = 0.5;
+        houseGroup.add(diagRail);
+      });
+      makeWorldBox(0.60, 0.68, 1.38, doorX - 2.08, 3.5, 3.6, matWhiteSash);
+
+      {
+        makeWorldBox(3.42, 6.92, 0.28, doorX, 5.22, 0.05, matRenoBlack, 4, 0.67, renoEntryGroup);
+        makeWorldBox(2.84, 6.52, 0.34, doorX, 5.10, 0.09, matRenoDoor, 4, 0.67, renoEntryGroup);
+        for (let i = 0; i < 4; i++) {
+          const py = 3.15 + i * 1.26;
+          makeWorldBox(1.75, 0.86, 0.38, doorX, py, 0.11, matGlass, 2, 2, renoEntryGroup);
+        }
+        makeWorldBox(0.11, 0.62, 0.18, doorX + 1.15, 4.85, 0.31, matRenoBlack, 2, 2, renoEntryGroup);
+
+        makeWorldBox(18.86, 0.44, 0.18, -21.6, 0.42, -0.94, matGutterTrim, 4, 4, renoEntryGroup);
+        makeWorldBox(0.26, 8.75, 0.26, -12.22, 6.12, 0.02, matGutterTrim, 2, 2, renoEntryGroup);
+        makeWorldBox(0.26, 8.75, 0.26,  12.22, 6.12, 0.02, matGutterTrim, 2, 2, renoEntryGroup);
+        makeWorldBox(0.26, 6.85, 0.26,  29.52, 5.42, -1.98, matGutterTrim, 2, 2, renoEntryGroup);
+      }
+    }
+
+    // Main Cape Cod Windows:
+    addWindow({ x: -6.65, y: 6.12, z: 0.02, w: 2.55, h: 3.75, facing: 'front', shutters: true, shutterMat: matShutterMain, shutterW: 1.05 });
+    addWindow({ x:  6.65, y: 6.12, z: 0.02, w: 2.55, h: 3.75, facing: 'front', shutters: true, shutterMat: matShutterMain, shutterW: 1.05 });
+    addWindow({ x:  6.65, y: 0.98, z: 0.02, w: 2.2,  h: 0.95, facing: 'front' });
+
+    addWindow({ x: -12.22, y: 14.3, z: -8.2,  w: 2.2, h: 3.2, facing: 'left' });
+    addWindow({ x: -12.22, y: 14.3, z: -15.8, w: 2.2, h: 3.2, facing: 'left' });
+    addWindow({ x:  12.22, y: 14.3, z: -8.2,  w: 2.2, h: 3.2, facing: 'right' });
+    addWindow({ x:  12.22, y: 14.3, z: -15.8, w: 2.2, h: 3.2, facing: 'right' });
+    addWindow({ x:  12.22, y: 19.6, z: -12.0, w: 1.15, h: 1.65, facing: 'right' });
+
+    addWindow({ x: 12.22, y: 6.2, z: -19.2, w: 2.45, h: 3.65, facing: 'right' });
+    makeWorldBox(0.32, 0.45, 0.55, 12.32, 6.8, -21.8, matStormDark);
+
+    addWindow({ x: 6.3, y: 6.2,  z: -24.02, w: 2.7, h: 4.0, facing: 'rear' });
+    addWindow({ x: 6.3, y: 14.3, z: -24.02, w: 2.55, h: 3.65, facing: 'rear' });
+    addWindow({ x: -2.0, y: 12.25, z: -24.02, w: 2.3, h: 2.9, facing: 'rear' });
+    makeWorldBox(3.3, 6.9, 0.26, -1.0, 4.1, -24.03, matGutterTrim);
+    makeWorldBox(2.8, 6.55, 0.30, -1.0, 4.05, -24.05, matOtherDoors);
+    makeWorldBox(2.15, 3.4, 0.34, -1.0, 5.2,  -24.07, matGlass);
+    addBracketedGableHood({ cx: -1.0, cz: -24.0, dirZ: -1, width: 4.75, proj: 2.7, yEave: 7.95, yPeak: 9.2 });
+
+    // =========================================================================
+    // 7. BLOCK B — LEFT (NNW) WING: ENCLOSED CARPORT + UTILITY BAY (18.8' W x 23.0' D)
+    //    X: [-31.0, -12.2], Z: [-24.0, -1.0]
+    //    Shed roof starts RIGHT AT Main Cape Cod eave (+10.65') and slopes to +7.75' (no upward jump!)
+    // =========================================================================
+    makeWorldBox(18.8, 0.55, 23.0, -21.6, -0.02, -12.5, matConcrete, 4, 4);
+    {
+      const wShape = new THREE.Shape();
+      wShape.moveTo(-31.0, 0.25);
+      wShape.lineTo(-12.2, 0.25);
+      wShape.lineTo(-12.2, 10.65);
+      wShape.lineTo(-31.0, 7.75);
+      wShape.closePath();
+
+      let wg = new THREE.ExtrudeGeometry(wShape, { depth: 23.0, bevelEnabled: false });
+      wg.translate(0, 0, -24.0);
+      wg = applyWorldUVs(wg, 6.0, 0.67);
+      addShadowMesh(wg, matMainSiding);
+    }
+
+    createXSlopeRoof({
+      xHigh: -12.15, yHigh: 10.76,
+      xLow:  -31.75, yLow:  7.62,
+      z0:    -24.75, z1:   -0.2,
+      thickness: 0.38
+    });
+    makeWorldBox(0.32, 0.32, 24.6, -31.88, 7.62, -12.48, matGutterTrim);
+    makeWorldBox(0.22, 1.20, 0.22, -31.76, 6.90, -2.45, matGutterTrim);
+    {
+      const elbow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.92), matGutterTrim);
+      elbow.position.set(-31.40, 5.95, -1.62);
+      elbow.rotation.x = 0.52;
+      elbow.rotation.y = -0.35;
+      elbow.castShadow = true;
+      houseGroup.add(elbow);
+    }
+    makeWorldBox(0.22, 5.5, 0.22, -31.08, 2.8, -0.82, matGutterTrim);
+
+    addWindow({ x: -27.2, y: 4.55, z: -0.98, w: 2.55, h: 3.4, facing: 'front', casingMat: matLeftCasing, trimWidth: 0.34, shutters: true, shutterMat: matShutterMain, shutterW: 1.00, shutterList: leftWingShutterGroups });
+    addWindow({ x: -21.5, y: 4.55, z: -0.98, w: 2.55, h: 3.4, facing: 'front', casingMat: matLeftCasing, trimWidth: 0.34, shutters: true, shutterMat: matShutterMain, shutterW: 1.00, shutterList: leftWingShutterGroups });
+    makeWorldBox(3.32, 6.90, 0.26, -16.0, 3.70, -0.98, matGutterTrim);
+    makeWorldBox(2.84, 6.55, 0.30, -16.0, 3.60, -0.95, matOtherDoors);
+    makeWorldBox(2.00, 2.65, 0.34, -16.0, 4.98, -0.93, matGlass);
+    makeWorldBox(0.32, 0.60, 0.32, -18.18, 5.95, -0.80, matStormDark);
+
+    addWindow({ x: -31.02, y: 4.55, z: -6.8,  w: 2.55, h: 3.45, facing: 'left', casingMat: matLeftCasing, trimWidth: 0.34 });
+    addWindow({ x: -31.02, y: 4.55, z: -13.3, w: 2.55, h: 3.45, facing: 'left', casingMat: matLeftCasing, trimWidth: 0.34 });
+    makeWorldBox(0.14, 7.5, 0.16, -31.05, 4.0, -18.2, matGutterTrim);
+    makeWorldBox(0.40, 0.40, 0.40, -31.18, 6.45, -21.3, matTrim);
+
+    {
+      const fx = -16.7;
+      makeWorldBox(5.9, 6.85, 0.26, fx, 3.78, -24.03, matStormDark);
+      makeWorldBox(2.65, 6.5, 0.3, fx - 1.38, 3.75, -24.05, matOtherDoors);
+      makeWorldBox(2.65, 6.5, 0.3, fx + 1.38, 3.75, -24.05, matOtherDoors);
+      makeWorldBox(1.88, 5.1, 0.34, fx - 1.38, 3.85, -24.07, matGlass);
+      makeWorldBox(1.88, 5.1, 0.34, fx + 1.38, 3.85, -24.07, matGlass);
+      makeWorldBox(0.72, 0.36, 0.4, fx, 7.9, -24.18, matTrim);
+    }
+    makeWorldBox(3.25, 6.7, 0.25, -27.4, 3.68, -24.03, matGutterTrim);
+    makeWorldBox(2.85, 6.45, 0.29, -27.4, 3.65, -24.05, matOtherDoors);
+
+    // =========================================================================
+    // 8. BLOCK C — RIGHT (SSE) WING: 2001 1-STORY ADDITION (17.3' W x 15.5' D)
+    //    X: [+12.2, +29.5], Z: [-17.5, -2.0]
+    //    True stepped-down eave at +8.85' (aligning with Main 1F window tops!) and ridge at +11.65'
+    // =========================================================================
+    makeWorldBox(17.3, 2.5,  15.5, 20.85, 0.75,  -9.75, matFoundGray, 4, 4);
+    makeWorldBox(17.3, 6.85, 15.5, 20.85, 5.425, -9.75, matAddSiding, 5.0, 0.38);
+
+    {
+      const gShape = new THREE.Shape();
+      gShape.moveTo(2.0,  8.85);
+      gShape.lineTo(9.75, 11.65);
+      gShape.lineTo(17.5, 8.85);
+      gShape.closePath();
+      let gg = new THREE.ExtrudeGeometry(gShape, { depth: 17.3, bevelEnabled: false });
+      gg.rotateY(Math.PI * 0.5);
+      gg.translate(12.2, 0, 0);
+      gg = applyWorldUVs(gg, 5.0, 0.38);
+      addShadowMesh(gg, matAddSiding);
+    }
+
+    createZSlopeRoof({ x0: 12.2, x1: 30.15, zStart: -1.25, yStart: 8.58,  zEnd: -9.75, yEnd: 11.65, thickness: 0.36 });
+    createZSlopeRoof({ x0: 12.2, x1: 30.15, zStart: -9.75, yStart: 11.65, zEnd: -18.25, yEnd: 8.58, thickness: 0.36 });
+    makeWorldBox(18.05, 0.30, 0.28, 21.18, 8.60, -1.12,  matGutterTrim);
+    makeWorldBox(18.05, 0.30, 0.28, 21.18, 8.60, -18.38, matGutterTrim);
+    makeWorldBox(0.22,  8.8,  0.22, 29.38, 4.35, -1.88,  matGutterTrim);
+    makeWorldBox(0.22,  8.8,  0.22, 29.38, 4.35, -17.62, matGutterTrim);
+
+    addWindow({ x: 18.4, y: 5.45, z: -1.98, w: 2.45, h: 3.65, facing: 'front', shutters: true, shutterMat: matShutterAdd, shutterW: 1.02 });
+    addWindow({ x: 23.9, y: 5.45, z: -1.98, w: 2.45, h: 3.65, facing: 'front', shutters: true, shutterMat: matShutterAdd, shutterW: 1.02 });
+    addWindow({ x: 21.15, y: 1.02, z: -1.98, w: 2.4, h: 0.98, facing: 'front' });
+
+    addWindow({ x: 29.52, y: 7.55, z: -9.75, w: 3.2, h: 1.4, facing: 'right', panesHorizontal: 2 });
+
+    addWindow({ x: 24.4, y: 5.45, z: -17.52, w: 2.9, h: 3.7, facing: 'rear' });
+    addWindow({ x: 15.1, y: 5.85, z: -17.52, w: 2.0, h: 2.9, facing: 'rear' });
+    addWindow({ x: 23.0, y: 1.15, z: -17.52, w: 2.5, h: 1.05, facing: 'rear' });
+
+    // =========================================================================
+    // 9. ROOFTOP SOLAR PV ARRAYS (4 Arrays — 34 Full-Size Enphase IQ8PLUS Panels!)
+    // =========================================================================
+    const panelMats = [matSolarFrame, matSolarFrame, matSolarTop, matSolarFrame, matSolarFrame, matSolarFrame];
+
+    function addZSlopeSolarPanel({ x, distUpSlope, zEave, yEave, zRidge, yRidge, pw = 3.28, pl = 5.38 }) {
+      const dz = zRidge - zEave, dy = yRidge - yEave;
+      const L = Math.hypot(dz, dy);
+      const uy = dy / L, uz = dz / L;
+      let ny = -dz / L, nz = dy / L;
+      if (ny < 0) { ny = -ny; nz = -nz; }
+
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.08, 0.14, pl - 0.08), panelMats);
+      const offsetOut = 0.40;
+      mesh.position.set(
+        x,
+        yEave + uy * distUpSlope + ny * offsetOut,
+        zEave + uz * distUpSlope + nz * offsetOut
+      );
+      const slopeAngle = Math.atan2(dy, Math.abs(dz));
+      mesh.rotation.x = dz < 0 ? slopeAngle : -slopeAngle;
+      mesh.castShadow = true;
+      solarGroup.add(mesh);
+    }
+
+    // Array 1: Main Cape Cod Front (WSW) 12:12 Slope (17.01' slope length fits ALL 3 rows of full-size 5.38' panels!)
+    for (let i = 0; i < 6; i++) {
+      addZSlopeSolarPanel({
+        x: -8.35 + i * 3.34,
+        distUpSlope: 13.85,
+        zEave: 0, yEave: 10.5, zRidge: -12.0, yRidge: 22.55
+      });
+    }
+    for (let i = 0; i < 2; i++) {
+      addZSlopeSolarPanel({
+        x: -1.67 + i * 3.34,
+        distUpSlope: 8.38,
+        zEave: 0, yEave: 10.5, zRidge: -12.0, yRidge: 22.55
+      });
+    }
+    addZSlopeSolarPanel({
+      x: -1.67,
+      distUpSlope: 2.91,
+      zEave: 0, yEave: 10.5, zRidge: -12.0, yRidge: 22.55
+    });
+
+    // Array 2 & Array 4: 2001 SSE Addition Front & Rear Slopes — 4 + 4 Portrait Panels
+    for (let i = 0; i < 4; i++) {
+      addZSlopeSolarPanel({
+        x: 17.85 + i * 3.36,
+        distUpSlope: 4.05,
+        zEave: -2.0, yEave: 8.85, zRidge: -9.75, yRidge: 11.65,
+        pw: 3.28, pl: 5.45
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      addZSlopeSolarPanel({
+        x: 17.85 + i * 3.36,
+        distUpSlope: 4.05,
+        zEave: -17.5, yEave: 8.85, zRidge: -9.75, yRidge: 11.65,
+        pw: 3.28, pl: 5.45
+      });
+    }
+
+    // Array 3: Left (NNW) Wing Shed Roof — 17 Panels
+    {
+      const ang = Math.atan2(10.76 - 7.62, 19.60);
+      function addShedPanel(px, pz, sx = 5.05, sz = 3.4) {
+        const t = (px - (-12.15)) / (-19.60);
+        const py = 10.76 + t * (7.62 - 10.76) + 0.35;
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.14, sz), panelMats);
+        pm.position.set(px, py, pz);
+        pm.rotation.z = ang;
+        pm.castShadow = true;
+        solarGroup.add(pm);
+      }
+
+      const col0X = -28.9;
+      const col1X = -23.7;
+      const col2X = -18.5;
+      const zStart = -3.0;
+      const zStep  = -3.65;
+
+      for (let r = 0; r < 6; r++) addShedPanel(col0X, zStart + r * zStep);
+      for (let r = 0; r < 6; r++) addShedPanel(col1X, zStart + r * zStep);
+      addShedPanel(col2X, zStart + 0 * zStep);
+      addShedPanel(col2X, zStart + 1 * zStep);
+      addShedPanel(col2X, zStart + 3 * zStep);
+      addShedPanel(col2X + 1.2, zStart + 5 * zStep + 0.1, 3.3, 5.1);
+      addShedPanel(-14.1, zStart + 0 * zStep, 3.2, 3.4);
+    }
+
+    // =========================================================================
+    // 10. EXTERIOR HVAC, ELECTRIC/SOLAR/GAS METERS & RADON SYSTEM (Toggleable)
+    // =========================================================================
+    makeWorldBox(1.15, 1.85, 2.75, 30.15, 1.15, -4.3, matTrim, 2, 2, utilsGroup);
+    makeWorldBox(0.15, 1.15, 1.15, 30.74, 1.15, -4.3, matStormDark, 2, 2, utilsGroup);
+    makeWorldBox(0.28, 6.2,  0.32, 29.66, 5.0,  -4.3, matTrim, 2, 2, utilsGroup);
+    makeWorldBox(0.32, 0.75, 0.55, 29.68, 2.5,  -5.4, matUtilGray, 2, 2, utilsGroup);
+
+    makeWorldBox(1.55, 0.22, 3.1,  -31.85, 0.11, -19.8, matConcrete, 2, 2, utilsGroup);
+    makeWorldBox(1.15, 1.85, 2.75, -31.85, 1.15, -19.8, matTrim, 2, 2, utilsGroup);
+    makeWorldBox(0.15, 1.15, 1.15, -32.44, 1.15, -19.8, matStormDark, 2, 2, utilsGroup);
+    makeWorldBox(0.32, 0.72, 0.52, -31.18, 2.45, -18.1, matUtilGray, 2, 2, utilsGroup);
+    makeWorldBox(0.12, 0.12, 1.35, -31.45, 1.35, -18.5, matStormDark, 1, 1, utilsGroup);
+    makeWorldBox(0.12, 1.15, 0.12, -31.22, 1.88, -18.1, matStormDark, 1, 1, utilsGroup);
+
+    makeWorldBox(2.4, 2.5, 2.4, 14.0, 1.25, -19.2, matUtilBeige, 2, 2, utilsGroup);
+    makeWorldBox(1.3, 1.9, 1.3, 15.0, 0.95, -22.2, matBrick, 1.3, 1.3, utilsGroup);
+
+    {
+      const rFan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.85, 12), matUtilBeige);
+      rFan.position.set(12.58, 1.75, -22.6);
+      rFan.castShadow = true;
+      const rPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 15.6, 10), matTrim);
+      rPipe.position.set(12.58, 9.7, -22.6);
+      rPipe.castShadow = true;
+      utilsGroup.add(rFan, rPipe);
+    }
+
+    makeWorldBox(1.15, 1.35, 0.45, -7.3, 4.85, -24.22, matUtilGray, 2, 2, utilsGroup);
+    makeWorldBox(0.65, 0.85, 0.38, -8.6, 4.75, -24.20, matUtilRed,  2, 2, utilsGroup);
+    makeWorldBox(0.78, 0.95, 0.45, -9.7, 4.75, -24.22, matUtilGray, 2, 2, utilsGroup);
+    makeWorldBox(0.14, 11.2, 0.14, -9.7, 10.6, -24.14, matUtilGray, 2, 2, utilsGroup);
+
+    makeWorldBox(0.95, 1.35, 0.75, 1.25, 0.85, 0.55, matUtilGray, 2, 2, utilsGroup);
+
+    // =========================================================================
+    // 11. LANDSCAPING, PRIVACY FENCES & BACKYARD RAISED GARDEN BEDS
+    // =========================================================================
+    function addShrub(x, y, z, rx, ry, rz, colorHex) {
+      const m = regMat(new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.9 }));
+      const g = new THREE.DodecahedronGeometry(1, 1);
+      g.scale(rx, ry, rz);
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = mesh.receiveShadow = true;
+      treesGroup.add(mesh);
+    }
+
+    // Front shrubs (shifted with doorX=-1.65), purple Japanese maple at X=+12.2 junction & ornamental dogwood
+    addShrub(-5.6, 1.55, 2.4, 2.15, 1.65, 2.0, 0x3b632c);
+    addShrub( 2.8, 0.85, 2.1, 2.2,  0.9,  1.6, 0x4b7838);
+    addShrub(12.4, 1.90, 1.3, 3.1,  2.0,  2.7, 0x4d1f28);
+    addShrub(19.5, 1.05, 0.1, 2.3,  1.0,  1.5, 0x38522b);
+
+    const trunkMat = regMat(new THREE.MeshStandardMaterial({ color: 0x5c4c3e, roughness: 0.9 }));
+    [-0.35, 0.25, 0.05].forEach((ox, idx) => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 5.2, 7), trunkMat);
+      tr.position.set(22.5 + ox, 2.5, 11.5 + (idx - 1) * 0.25);
+      tr.rotation.z = ox * 0.45;
+      tr.castShadow = true;
+      treesGroup.add(tr);
+    });
+    addShrub(22.5, 7.2, 11.5, 7.5, 3.3, 6.6, 0x4c7a34);
+
+    // Pruned deciduous tree behind 2001 SSE Addition (113131.jpg & 113144.jpg)
+    [-0.25, 0.3].forEach((ox) => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 9.5, 7), trunkMat);
+      tr.position.set(17.8 + ox, 4.7, -23.5);
+      tr.rotation.z = ox * 0.3;
+      tr.castShadow = true;
+      treesGroup.add(tr);
+    });
+    addShrub(17.8, 11.0, -23.5, 5.2, 3.4, 4.8, 0x5c7c46);
+
+    // White Diagonal-Lattice Privacy Fence closing the 3.0' NNW side gap at rear (113107.jpg & 113426.jpg)
+    makeWorldBox(3.1, 4.6, 0.18, -32.5, 2.3, -24.2, matLattice, 3, 3, treesGroup);
+    makeWorldBox(0.18, 4.6, 10.0, -33.9, 2.3, -29.2, matLattice, 3, 3, treesGroup);
+
+    // Neighbor's Tan Vinyl Privacy Fence segment along SSE Borough Line (113509.jpg)
+    makeWorldBox(0.22, 5.8, 48.0, 42.6, 2.9, -36.0, matTanFence, 6, 6, treesGroup);
+
+    // Backyard Corrugated Galvanized-Metal Raised Garden Beds (Verified in 113236.jpg, 113426.jpg & GIS Map!)
+    function addRaisedBed(cx, cz, w, d) {
+      makeWorldBox(w, 1.45, d, cx, 0.72, cz, matGalvanized, 4, 2, treesGroup);
+      makeWorldBox(w - 0.3, 1.35, d - 0.3, cx, 0.76, cz, matMulch, 4, 4, treesGroup);
+    }
+    addRaisedBed( 4.0, -56.0, 8.0, 4.0);
+    addRaisedBed(15.0, -56.0, 8.0, 4.0);
+    addRaisedBed( 4.0, -63.5, 8.0, 4.0);
+    addRaisedBed(15.0, -63.5, 8.0, 4.0);
+
+    // Backyard Perimeter Evergreen & Deciduous Trees (concentrated near SSE/rear border per GIS Aerial)
+    const pineMat = regMat(new THREE.MeshStandardMaterial({ color: 0x2d4f2b, roughness: 0.92 }));
+    const oakMat  = regMat(new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.92 }));
+    const backTrees = [
+      [34, -48, 30, 'pine'], [36, -66, 33, 'pine'], [35, -86, 32, 'oak'],
+      [24, -98, 34, 'oak'],  [4, -102, 35, 'oak'],  [-8, -96, 29, 'pine']
+    ];
+    backTrees.forEach(([tx, tz, th, kind]) => {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, th * 0.42, 7), trunkMat);
+      trunk.position.set(tx, th * 0.21, tz);
+      trunk.castShadow = true;
+      treesGroup.add(trunk);
+      const crown = kind === 'pine'
+        ? new THREE.Mesh(new THREE.ConeGeometry(7.2, th * 0.72, 8), pineMat)
+        : new THREE.Mesh(new THREE.DodecahedronGeometry(9.2, 1), oakMat);
+      crown.position.set(tx, th * 0.6, tz);
+      crown.castShadow = true;
+      treesGroup.add(crown);
+    });
+
+    // =========================================================================
+    // 12. STEPPED DEED PARCEL BOUNDARY, 25' RESERVE LINE & TRUE COMPASS ROSE
+    // =========================================================================
+    {
+      const closedParcel = [...parcelCorners, parcelCorners[0]];
+      const lGeom = new THREE.BufferGeometry().setFromPoints(closedParcel);
+      const lMat = new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 2.4, gapSize: 1.2 });
+      const line = new THREE.Line(lGeom, lMat);
+      line.computeLineDistances();
+      lotGroup.add(line);
+
+      // 1941 Plan 25' Front Yard Reserve Line (Z = 0.0 across parcel width)
+      const resGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-34.0, 0.24, 0.0),
+        new THREE.Vector3( 42.3, 0.24, 0.0)
+      ]);
+      const resLine = new THREE.Line(resGeom, new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 1.5, gapSize: 1.5 }));
+      resLine.computeLineDistances();
+      lotGroup.add(resLine);
+
+      // 6 Red/Gold Survey Corner Monuments (matching Property Borders PNG)
+      const pinGeom = new THREE.CylinderGeometry(0.36, 0.36, 1.5, 12);
+      const pinMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+      parcelCorners.forEach((p) => {
+        const pin = new THREE.Mesh(pinGeom, pinMat);
+        pin.position.set(p.x, 0.75, p.z);
+        lotGroup.add(pin);
+      });
+
+      // True North Compass Rose (+Z = 240 deg S 60 W -> True North 0 deg = 240 deg offset)
+      const compassGroup = new THREE.Group();
+      compassGroup.position.set(34, 0.22, 45);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(3.8, 4.3, 36),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI * 0.5;
+      compassGroup.add(ring);
+
+      const northRel = THREE.MathUtils.degToRad(FRONT_COMPASS_DEG);
+      const nDir = new THREE.Vector3(Math.sin(northRel), 0, Math.cos(northRel));
+      compassGroup.add(new THREE.ArrowHelper(nDir, new THREE.Vector3(0, 0.1, 0), 5.8, 0xfbbf24, 1.6, 1.1));
+      lotGroup.add(compassGroup);
+    }
+
+    // =========================================================================
+    // 13. 3D DIMENSION CALLOUTS & SURVEY SEGMENT LABELS
+    // =========================================================================
+    const htmlLabels = [];
+
+    function add3DLabel(text, pos3D, cssClass = '', group = 'dims', normal = null) {
+      const el = document.createElement('div');
+      el.className = `dim-label ${cssClass}`;
+      el.textContent = text;
+      labelsLayer.appendChild(el);
+      const item = { el, pos: pos3D.clone(), group, normal };
+      htmlLabels.push(item);
+      return item;
+    }
+
+    function addDimSegment(p1, p2, labelText, cssClass = '', colorHex = 0x38bdf8, normal = null) {
+      const mat = new THREE.LineBasicMaterial({ color: colorHex });
+      dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), mat));
+
+      const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+      const perp = Math.abs(dir.y) > 0.8 ? new THREE.Vector3(0, 0, 0.7) : new THREE.Vector3(0, 0.65, 0);
+      [p1, p2].forEach((p) => {
+        dimsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().sub(perp), p.clone().add(perp)]), mat));
+      });
+
+      if (labelText) {
+        const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+        add3DLabel(labelText, mid, cssClass, 'dims', normal);
+      }
+    }
+
+    const N_FRONT = new THREE.Vector3( 0, 0.52,  1).normalize();
+    const N_REAR  = new THREE.Vector3( 0, 0.52, -1).normalize();
+    const N_NNW   = new THREE.Vector3(-1, 0.52,  0).normalize();
+    const N_SSE   = new THREE.Vector3( 1, 0.52,  0).normalize();
+
+    // Front building widths
+    addDimSegment(new THREE.Vector3(-31.0, 0.6,  8.5), new THREE.Vector3(-12.2, 0.6,  8.5), "18.8' Left Wing", '', 0x38bdf8, N_FRONT);
+    addDimSegment(new THREE.Vector3(-12.2, 0.6,  8.5), new THREE.Vector3( 12.2, 0.6,  8.5), "24.4' Main Cape Cod", '', 0x38bdf8, N_FRONT);
+    addDimSegment(new THREE.Vector3( 12.2, 0.6,  8.5), new THREE.Vector3( 29.5, 0.6,  8.5), "17.3' 2001 Addition", '', 0x38bdf8, N_FRONT);
+    addDimSegment(new THREE.Vector3(-31.0, 0.6, 13.0), new THREE.Vector3( 29.5, 0.6, 13.0), "60.5' Total Frontage", '', 0x38bdf8, N_FRONT);
+
+    // Wing depths & rear flush/inset geometry
+    addDimSegment(new THREE.Vector3(-32.6, 0.6, -1.0),  new THREE.Vector3(-32.6, 0.6, -24.0), "23.0' Left Wing (Flush Rear)", '', 0x38bdf8, N_NNW);
+    addDimSegment(new THREE.Vector3( 31.3, 0.6, -2.0),  new THREE.Vector3( 31.3, 0.6, -17.5), "15.5' Addition Depth", '', 0x38bdf8, N_SSE);
+    addDimSegment(
+      new THREE.Vector3(13.8, 0.6, -17.5),
+      new THREE.Vector3(13.8, 0.6, -24.0),
+      "6.5' Rear Inset (24.0' Main Depth)",
+      '',
+      0x38bdf8,
+      N_REAR
+    );
+
+    // Key heights
+    addDimSegment(new THREE.Vector3(0, 0, -12.0), new THREE.Vector3(0, 22.55, -12.0), "", 'height', 0xa78bfa);
+    add3DLabel("Main Ridge +22.6' (12:12)", new THREE.Vector3(0, 24.0, -12.0), 'height', 'dims');
+    add3DLabel("Rear Dormer +17.6'", new THREE.Vector3(0, 18.8, -24.4), 'height', 'dims', N_REAR);
+    add3DLabel("Addition Ridge +11.65'", new THREE.Vector3(23.0, 13.0, -9.75), 'height', 'dims');
+    add3DLabel("Shed Roof 10.65' → 7.75'", new THREE.Vector3(-23.0, 10.5, -12.5), 'height', 'dims');
+
+    // All 6 Recorded Deed Parcel Dimensions (Deed #200817628 & PB 3 Pg 55)
+    add3DLabel("Warren St Frontage: 76.00' (65' Lot 390 + 11' Strip)", new THREE.Vector3(4.0, 0.9, 25.0), 'lot', 'lot', N_FRONT);
+    add3DLabel("North Line (Lot 391): 100.00' (N 60° E)", new THREE.Vector3(-34.0, 0.9, -25.0), 'lot', 'lot', N_NNW);
+    add3DLabel("Step: 20.00'", new THREE.Vector3(-24.0, 0.9, -75.0), 'lot', 'lot', N_REAR);
+    add3DLabel("Jog: 36.47'", new THREE.Vector3(-14.0, 0.9, -93.2), 'lot', 'lot', N_NNW);
+    add3DLabel("East Rear Line (Lot 394): 58.00'", new THREE.Vector3(15.0, 0.9, -111.47), 'lot', 'lot', N_REAR);
+    add3DLabel("Borough Line (South): 136.47'", new THREE.Vector3(43.0, 0.9, -43.2), 'lot', 'lot', N_SSE);
+    add3DLabel("25' Front Reserve Line", new THREE.Vector3(36.5, 0.8, 0.0), 'lot', 'lot', N_FRONT);
+    add3DLabel("N (True North)", new THREE.Vector3(28.5, 1.2, 42.0), 'lot', 'lot', N_FRONT);
+
+    // =========================================================================
+    // 14. CAMERA VIEWS, LAYER TOGGLES & TAPE MEASURE
+    // =========================================================================
+    const VIEWS = {
+      street: { pos: new THREE.Vector3(-1.5, 7.2, 82),  target: new THREE.Vector3(-1.0, 8.5, -7) },
+      rear:   { pos: new THREE.Vector3(-1, 15.0, -106), target: new THREE.Vector3(-1, 7.8, -20) },
+      aerial: { pos: new THREE.Vector3(-58, 52, 82),    target: new THREE.Vector3(0, 7.0, -16) },
+      plan:   { pos: new THREE.Vector3(5, 265, -41),    target: new THREE.Vector3(5, 0, -41.01) },
+      nw:     { pos: new THREE.Vector3(-64, 11.0, 18),  target: new THREE.Vector3(-22, 5.8, -11) },
+      se:     { pos: new THREE.Vector3(72, 13.0, -10),  target: new THREE.Vector3(18, 6.5, -11) }
+    };
+
+    let camAnim = null;
+    function flyToView(key) {
+      const v = VIEWS[key];
+      if (!v) return;
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: v.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: v.target.clone(),
+        t: 0
+      };
+      document.querySelectorAll('[data-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === key);
+      });
+    }
+
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => flyToView(btn.dataset.view));
+    });
+
+    let showDims = true, showLot = true;
+    const headerBadge = document.querySelector('.header-bar .badge');
+    const togReno = document.getElementById('tog-reno');
+    const selSiding = document.getElementById('sel-siding');
+    const colSiding = document.getElementById('col-siding');
+    const lblSidingHex = document.getElementById('lbl-siding-hex');
+    const selShutter = document.getElementById('sel-shutter');
+    const colShutter = document.getElementById('col-shutter');
+    const lblShutterHex = document.getElementById('lbl-shutter-hex');
+    const selTrim = document.getElementById('sel-trim');
+    const colTrim = document.getElementById('col-trim');
+    const lblTrimHex = document.getElementById('lbl-trim-hex');
+    const selHood = document.getElementById('sel-hood');
+    const colHood = document.getElementById('col-hood');
+    const lblHoodHex = document.getElementById('lbl-hood-hex');
+    const selDoors = document.getElementById('sel-doors');
+    const colDoors = document.getElementById('col-doors');
+    const lblDoorsHex = document.getElementById('lbl-doors-hex');
+
+    const renoState = {
+      enabled: false,
+      sidingHex: '#67747c', // Alside Charter Oak: Harbor Blue
+      profile: 'lap',       // 'lap' (Charter Oak 4.5" Lap) or 'batten' (Board & Batten)
+      shutterHex: '#1b1e23',
+      trimHex: '#1b1e23',
+      hoodHex: '#f3f5f1',   // Independent Front & Rear Door Hoods color
+      doorsHex: '#1b1e23'   // Independent color for all Side & Rear Doors (excludes Main Front Door)
+    };
+
+    function applyExteriorState() {
+      const reno = renoState.enabled;
+      if (reno) {
+        paintRenoSidingCanvas(canvasRenoMain, renoState.sidingHex, renoState.profile, 2, 6);
+        paintRenoSidingCanvas(canvasRenoAdd,  renoState.sidingHex, renoState.profile, 1, 5);
+        texRenoMain.needsUpdate = true;
+        texRenoAdd.needsUpdate = true;
+
+        matMainSiding.map = texRenoMain;
+        matAddSiding.map  = texRenoAdd;
+        matShutterMain.color.set(renoState.shutterHex);
+        matShutterAdd.color.set(renoState.shutterHex);
+        matOtherDoors.color.set(renoState.doorsHex);
+
+        matGutterTrim.color.set(renoState.trimHex);
+        matWinCasing.color.set(renoState.trimHex);
+        matLeftCasing.color.set(renoState.trimHex);
+
+        matDoorHood.color.set(renoState.hoodHex);
+        paintHouseNumPlaque(renoState.hoodHex);
+      } else {
+        matMainSiding.map = texWideSiding;
+        matAddSiding.map  = texNarrowSiding;
+        matShutterMain.color.setHex(0x5e2d22);
+        matShutterAdd.color.setHex(0x7b564c);
+        matOtherDoors.color.setHex(0xf3f5f1);
+
+        matGutterTrim.color.setHex(0xf3f5f1);
+        matWinCasing.color.setHex(0xf3f5f1);
+        matLeftCasing.color.setHex(0xcfd5dc);
+
+        matDoorHood.color.setHex(0xf3f5f1);
+        paintHouseNumPlaque('#f3f5f1');
+      }
+      matMainSiding.needsUpdate = true;
+      matAddSiding.needsUpdate = true;
+      currentEntryGroup.visible = !reno;
+      renoEntryGroup.visible = reno;
+      if (headerBadge) {
+        headerBadge.textContent = reno ? 'Alside Remodel Preview' : 'Survey & Photo Verified';
+      }
+    }
+
+    function ensureRenoEnabled() {
+      if (!renoState.enabled) {
+        renoState.enabled = true;
+        togReno.checked = true;
+      }
+    }
+
+    function updateSidingChipHighlight(hex) {
+      document.querySelectorAll('#siding-swatches .swatch-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.hex.toLowerCase() === hex.toLowerCase());
+      });
+    }
+
+    togReno.addEventListener('change', (e) => {
+      renoState.enabled = e.target.checked;
+      applyExteriorState();
+    });
+
+    // Siding Color Events (Dropdown, Custom Picker & Quick Swatch Chips)
+    selSiding.addEventListener('change', () => {
+      if (selSiding.value === 'custom') {
+        colSiding.click();
+        return;
+      }
+      renoState.sidingHex = selSiding.value;
+      colSiding.value = renoState.sidingHex;
+      lblSidingHex.textContent = renoState.sidingHex.toUpperCase();
+      updateSidingChipHighlight(renoState.sidingHex);
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colSiding.addEventListener('input', () => {
+      renoState.sidingHex = colSiding.value.toLowerCase();
+      lblSidingHex.textContent = renoState.sidingHex.toUpperCase();
+      const matchingOpt = [...selSiding.options].find((o) => o.value.toLowerCase() === renoState.sidingHex);
+      selSiding.value = matchingOpt ? matchingOpt.value : 'custom';
+      updateSidingChipHighlight(renoState.sidingHex);
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    document.querySelectorAll('#siding-swatches .swatch-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const hex = chip.dataset.hex.toLowerCase();
+        renoState.sidingHex = hex;
+        colSiding.value = hex;
+        lblSidingHex.textContent = hex.toUpperCase();
+        selSiding.value = hex;
+        updateSidingChipHighlight(hex);
+        ensureRenoEnabled();
+        applyExteriorState();
+      });
+    });
+
+    // Siding Profile Toggle (Charter Oak 4.5" Horizontal Lap vs Vertical Board & Batten)
+    document.querySelectorAll('[data-profile]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        renoState.profile = btn.dataset.profile;
+        document.querySelectorAll('[data-profile]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.profile === renoState.profile);
+        });
+        ensureRenoEnabled();
+        applyExteriorState();
+      });
+    });
+
+    // Independent Shutters Color Events
+    selShutter.addEventListener('change', () => {
+      if (selShutter.value === 'custom') {
+        colShutter.click();
+        return;
+      }
+      renoState.shutterHex = selShutter.value;
+      colShutter.value = renoState.shutterHex;
+      lblShutterHex.textContent = renoState.shutterHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colShutter.addEventListener('input', () => {
+      renoState.shutterHex = colShutter.value.toLowerCase();
+      lblShutterHex.textContent = renoState.shutterHex.toUpperCase();
+      const matchingOpt = [...selShutter.options].find((o) => o.value.toLowerCase() === renoState.shutterHex);
+      selShutter.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    // Independent Window Trim & Gutters Color Events
+    selTrim.addEventListener('change', () => {
+      if (selTrim.value === 'custom') {
+        colTrim.click();
+        return;
+      }
+      renoState.trimHex = selTrim.value;
+      colTrim.value = renoState.trimHex;
+      lblTrimHex.textContent = renoState.trimHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colTrim.addEventListener('input', () => {
+      renoState.trimHex = colTrim.value.toLowerCase();
+      lblTrimHex.textContent = renoState.trimHex.toUpperCase();
+      const matchingOpt = [...selTrim.options].find((o) => o.value.toLowerCase() === renoState.trimHex);
+      selTrim.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    // Independent Front & Rear Door Hoods Color Events
+    selHood.addEventListener('change', () => {
+      if (selHood.value === 'custom') {
+        colHood.click();
+        return;
+      }
+      renoState.hoodHex = selHood.value;
+      colHood.value = renoState.hoodHex;
+      lblHoodHex.textContent = renoState.hoodHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colHood.addEventListener('input', () => {
+      renoState.hoodHex = colHood.value.toLowerCase();
+      lblHoodHex.textContent = renoState.hoodHex.toUpperCase();
+      const matchingOpt = [...selHood.options].find((o) => o.value.toLowerCase() === renoState.hoodHex);
+      selHood.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    // Independent Doors (Side & Rear) Color Events
+    selDoors.addEventListener('change', () => {
+      if (selDoors.value === 'custom') {
+        colDoors.click();
+        return;
+      }
+      renoState.doorsHex = selDoors.value;
+      colDoors.value = renoState.doorsHex;
+      lblDoorsHex.textContent = renoState.doorsHex.toUpperCase();
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    colDoors.addEventListener('input', () => {
+      renoState.doorsHex = colDoors.value.toLowerCase();
+      lblDoorsHex.textContent = renoState.doorsHex.toUpperCase();
+      const matchingOpt = [...selDoors.options].find((o) => o.value.toLowerCase() === renoState.doorsHex);
+      selDoors.value = matchingOpt ? matchingOpt.value : 'custom';
+      ensureRenoEnabled();
+      applyExteriorState();
+    });
+
+    document.getElementById('tog-shutters').addEventListener('change', (e) => {
+      const visible = e.target.checked;
+      shutterGroups.forEach((sg) => { sg.visible = visible; });
+    });
+    document.getElementById('tog-shutters-left').addEventListener('change', (e) => {
+      const visible = e.target.checked;
+      leftWingShutterGroups.forEach((sg) => { sg.visible = visible; });
+    });
+
+    document.getElementById('tog-dims').addEventListener('change', (e) => {
+      showDims = e.target.checked;
+      dimsGroup.visible = showDims;
+    });
+    document.getElementById('tog-lot').addEventListener('change', (e) => {
+      showLot = e.target.checked;
+      lotGroup.visible = showLot;
+    });
+    document.getElementById('tog-solar').addEventListener('change', (e) => {
+      solarGroup.visible = e.target.checked;
+    });
+    document.getElementById('tog-utils').addEventListener('change', (e) => {
+      utilsGroup.visible = e.target.checked;
+    });
+    document.getElementById('tog-trees').addEventListener('change', (e) => {
+      treesGroup.visible = e.target.checked;
+    });
+    document.getElementById('tog-wire').addEventListener('change', (e) => {
+      const wf = e.target.checked;
+      allMaterials.forEach((m) => { m.wireframe = wf; });
+    });
+
+    const sunSlider = document.getElementById('sun-time');
+    const timeReadout = document.getElementById('time-readout');
+    sunSlider.addEventListener('input', () => {
+      const val = parseFloat(sunSlider.value);
+      updateSunFromHour(val);
+      const hr24 = Math.floor(val);
+      const mins = Math.round((val - hr24) * 60);
+      const ampm = hr24 >= 12 ? 'PM' : 'AM';
+      const hr12 = ((hr24 + 11) % 12) + 1;
+      timeReadout.textContent = `${hr12}:${mins.toString().padStart(2, '0')} ${ampm}`;
+    });
+
+    const specsPanel = document.getElementById('specs-panel');
+    const specsChevron = document.getElementById('specs-chevron');
+    document.getElementById('specs-toggle').addEventListener('click', () => {
+      const collapsed = specsPanel.classList.toggle('collapsed');
+      specsChevron.innerHTML = collapsed ? 'Show &#9660;' : 'Hide &#9650;';
+    });
+
+    let measuring = false, measurePtA = null;
+    const measureLabels = [];
+    const btnMeasure = document.getElementById('btn-measure');
+    const footerHint = document.getElementById('footer-hint');
+    const defaultFooterHTML = footerHint.innerHTML;
+
+    btnMeasure.addEventListener('click', () => {
+      measuring = !measuring;
+      measurePtA = null;
+      btnMeasure.classList.toggle('active', measuring);
+      footerHint.innerHTML = measuring
+        ? '<span class="measure-banner">Tape Measure Active: Click any two points on the house or lot to measure distance in feet</span>'
+        : defaultFooterHTML;
+    });
+
+    document.getElementById('btn-clear-measure').addEventListener('click', () => {
+      measurePtA = null;
+      while (measureGroup.children.length) measureGroup.remove(measureGroup.children[0]);
+      while (measureLabels.length) {
+        const item = measureLabels.pop();
+        item.el.remove();
+        const idx = htmlLabels.indexOf(item);
+        if (idx >= 0) htmlLabels.splice(idx, 1);
+      }
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!measuring || e.button !== 0) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects([...raycastTargets, groundBase], false);
+      if (!hits.length) return;
+      const pt = hits[0].point.clone();
+
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      marker.position.copy(pt);
+      measureGroup.add(marker);
+
+      if (!measurePtA) {
+        measurePtA = pt;
+      } else {
+        const dist = measurePtA.distanceTo(pt);
+        measureGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([measurePtA, pt]),
+          new THREE.LineBasicMaterial({ color: 0xfacc15 })
+        ));
+        const wholeFt = Math.floor(dist);
+        const inches = Math.round((dist - wholeFt) * 12);
+        const txt = inches === 12 ? `${wholeFt + 1}' 0"` : `${wholeFt}' ${inches}" (${dist.toFixed(1)} ft)`;
+        const mid = new THREE.Vector3().addVectors(measurePtA, pt).multiplyScalar(0.5);
+        mid.y += 0.6;
+        measureLabels.push(add3DLabel(txt, mid, 'measure', 'measure'));
+        measurePtA = null;
+      }
+    });
+
+    // =========================================================================
+    // 15. RENDER LOOP
+    // =========================================================================
+    const projVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + 0.045);
+        const ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (camAnim.t >= 1) camAnim = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      const w = window.innerWidth, h = window.innerHeight;
+      for (const item of htmlLabels) {
+        const groupVisible =
+          (item.group === 'dims' && showDims) ||
+          (item.group === 'lot' && showLot) ||
+          item.group === 'measure';
+
+        if (!groupVisible) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        if (item.normal) {
+          const toCam = projVec.copy(camera.position).sub(item.pos).normalize();
+          if (toCam.dot(item.normal) < 0.05) {
+            item.el.style.display = 'none';
+            continue;
+          }
+        }
+        projVec.copy(item.pos).project(camera);
+        if (projVec.z > 1 || projVec.z < -1) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        item.el.style.display = 'block';
+        item.el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
+        item.el.style.top  = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+      }
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
