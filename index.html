@@ -791,6 +791,7 @@
       <div class="camera-grid">
         <button id="btn-measure">Tape Measure</button>
         <button id="btn-clear-measure">Clear Tape</button>
+        <button id="btn-reset-settings" style="grid-column: 1 / -1;">Reset All Settings</button>
       </div>
     </div>
 
@@ -2172,19 +2173,31 @@
     };
 
     let camAnim = null;
-    function flyToView(key) {
+    let activeViewKey = 'street';
+    let isHydratingSettings = false;
+
+    function flyToView(key, instant = false) {
       const v = VIEWS[key];
       if (!v) return;
-      camAnim = {
-        startPos: camera.position.clone(),
-        endPos: v.pos.clone(),
-        startTarget: controls.target.clone(),
-        endTarget: v.target.clone(),
-        t: 0
-      };
+      activeViewKey = key;
+      if (instant) {
+        camAnim = null;
+        camera.position.copy(v.pos);
+        controls.target.copy(v.target);
+        controls.update();
+      } else {
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: v.pos.clone(),
+          startTarget: controls.target.clone(),
+          endTarget: v.target.clone(),
+          t: 0
+        };
+      }
       document.querySelectorAll('[data-view]').forEach((b) => {
         b.classList.toggle('active', b.dataset.view === key);
       });
+      if (!isHydratingSettings) saveSettings(v.pos, v.target);
     }
 
     document.querySelectorAll('[data-view]').forEach((btn) => {
@@ -2261,6 +2274,7 @@
       if (headerBadge) {
         headerBadge.textContent = reno ? 'Alside Remodel Preview' : 'Survey & Photo Verified';
       }
+      if (!isHydratingSettings) saveSettings();
     }
 
     function ensureRenoEnabled() {
@@ -2418,47 +2432,69 @@
       applyExteriorState();
     });
 
-    document.getElementById('tog-shutters').addEventListener('change', (e) => {
+    const togShutters = document.getElementById('tog-shutters');
+    const togShuttersLeft = document.getElementById('tog-shutters-left');
+    const togDims = document.getElementById('tog-dims');
+    const togLot = document.getElementById('tog-lot');
+    const togSolar = document.getElementById('tog-solar');
+    const togUtils = document.getElementById('tog-utils');
+    const togTrees = document.getElementById('tog-trees');
+    const togWire = document.getElementById('tog-wire');
+
+    togShutters.addEventListener('change', (e) => {
       const visible = e.target.checked;
       shutterGroups.forEach((sg) => { sg.visible = visible; });
+      saveSettings();
     });
-    document.getElementById('tog-shutters-left').addEventListener('change', (e) => {
+    togShuttersLeft.addEventListener('change', (e) => {
       const visible = e.target.checked;
       leftWingShutterGroups.forEach((sg) => { sg.visible = visible; });
+      saveSettings();
     });
 
-    document.getElementById('tog-dims').addEventListener('change', (e) => {
+    togDims.addEventListener('change', (e) => {
       showDims = e.target.checked;
       dimsGroup.visible = showDims;
+      saveSettings();
     });
-    document.getElementById('tog-lot').addEventListener('change', (e) => {
+    togLot.addEventListener('change', (e) => {
       showLot = e.target.checked;
       lotGroup.visible = showLot;
+      saveSettings();
     });
-    document.getElementById('tog-solar').addEventListener('change', (e) => {
+    togSolar.addEventListener('change', (e) => {
       solarGroup.visible = e.target.checked;
+      saveSettings();
     });
-    document.getElementById('tog-utils').addEventListener('change', (e) => {
+    togUtils.addEventListener('change', (e) => {
       utilsGroup.visible = e.target.checked;
+      saveSettings();
     });
-    document.getElementById('tog-trees').addEventListener('change', (e) => {
+    togTrees.addEventListener('change', (e) => {
       treesGroup.visible = e.target.checked;
+      saveSettings();
     });
-    document.getElementById('tog-wire').addEventListener('change', (e) => {
+    togWire.addEventListener('change', (e) => {
       const wf = e.target.checked;
       allMaterials.forEach((m) => { m.wireframe = wf; });
+      saveSettings();
     });
 
     const sunSlider = document.getElementById('sun-time');
     const timeReadout = document.getElementById('time-readout');
-    sunSlider.addEventListener('input', () => {
-      const val = parseFloat(sunSlider.value);
-      updateSunFromHour(val);
-      const hr24 = Math.floor(val);
-      const mins = Math.round((val - hr24) * 60);
+    function applySunTime(val) {
+      const clamped = Math.min(19.5, Math.max(6.5, Number(val)));
+      sunSlider.value = String(clamped);
+      updateSunFromHour(clamped);
+      const hr24 = Math.floor(clamped);
+      const mins = Math.round((clamped - hr24) * 60);
       const ampm = hr24 >= 12 ? 'PM' : 'AM';
       const hr12 = ((hr24 + 11) % 12) + 1;
       timeReadout.textContent = `${hr12}:${mins.toString().padStart(2, '0')} ${ampm}`;
+    }
+    sunSlider.addEventListener('input', () => {
+      applySunTime(parseFloat(sunSlider.value));
+      saveSettings();
     });
 
     const controlsPanel = document.getElementById('controls-panel');
@@ -2510,6 +2546,190 @@
       }
       const collapsed = specsPanel.classList.toggle('collapsed');
       specsChevron.innerHTML = collapsed ? 'Show &#9660;' : 'Hide &#9650;';
+      saveSettings();
+    });
+
+    // =========================================================================
+    // 14B. PERSISTENT SETTINGS (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'house606_viewer_settings_v1';
+    const DEFAULT_SETTINGS = {
+      activeView: 'street',
+      cameraPos: null,
+      controlsTarget: null,
+      reno: {
+        enabled: false,
+        sidingHex: '#67747c',
+        profile: 'lap',
+        shutterHex: '#1b1e23',
+        trimHex: '#1b1e23',
+        hoodHex: '#f3f5f1',
+        doorsHex: '#1b1e23'
+      },
+      shuttersMain: true,
+      shuttersLeft: true,
+      dims: true,
+      lot: true,
+      solar: true,
+      utils: true,
+      trees: true,
+      wire: false,
+      sunTime: 14.5,
+      specsCollapsed: false
+    };
+
+    function saveSettings(overridePos = null, overrideTarget = null) {
+      if (isHydratingSettings) return;
+      try {
+        const pos = overridePos || camera.position;
+        const tgt = overrideTarget || controls.target;
+        const payload = {
+          activeView: activeViewKey,
+          cameraPos: [
+            Number(pos.x.toFixed(3)),
+            Number(pos.y.toFixed(3)),
+            Number(pos.z.toFixed(3))
+          ],
+          controlsTarget: [
+            Number(tgt.x.toFixed(3)),
+            Number(tgt.y.toFixed(3)),
+            Number(tgt.z.toFixed(3))
+          ],
+          reno: { ...renoState },
+          shuttersMain: togShutters.checked,
+          shuttersLeft: togShuttersLeft.checked,
+          dims: togDims.checked,
+          lot: togLot.checked,
+          solar: togSolar.checked,
+          utils: togUtils.checked,
+          trees: togTrees.checked,
+          wire: togWire.checked,
+          sunTime: parseFloat(sunSlider.value),
+          specsCollapsed: specsPanel.classList.contains('collapsed')
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {
+        // Ignore storage errors (e.g. private browsing / quota)
+      }
+    }
+
+    function syncColorControl(sel, col, lbl, hex) {
+      const normalized = String(hex).toLowerCase();
+      col.value = normalized;
+      lbl.textContent = normalized.toUpperCase();
+      const matchingOpt = [...sel.options].find((o) => o.value.toLowerCase() === normalized);
+      sel.value = matchingOpt ? matchingOpt.value : 'custom';
+    }
+
+    function applySavedSettings(raw, animateCamera = false) {
+      isHydratingSettings = true;
+      try {
+        const s = {
+          ...DEFAULT_SETTINGS,
+          ...(raw && typeof raw === 'object' ? raw : {}),
+          reno: {
+            ...DEFAULT_SETTINGS.reno,
+            ...(raw && raw.reno && typeof raw.reno === 'object' ? raw.reno : {})
+          }
+        };
+
+        // Renovation state & controls
+        renoState.enabled = Boolean(s.reno.enabled);
+        renoState.sidingHex = String(s.reno.sidingHex || DEFAULT_SETTINGS.reno.sidingHex).toLowerCase();
+        renoState.profile = s.reno.profile === 'batten' ? 'batten' : 'lap';
+        renoState.shutterHex = String(s.reno.shutterHex || DEFAULT_SETTINGS.reno.shutterHex).toLowerCase();
+        renoState.trimHex = String(s.reno.trimHex || DEFAULT_SETTINGS.reno.trimHex).toLowerCase();
+        renoState.hoodHex = String(s.reno.hoodHex || DEFAULT_SETTINGS.reno.hoodHex).toLowerCase();
+        renoState.doorsHex = String(s.reno.doorsHex || DEFAULT_SETTINGS.reno.doorsHex).toLowerCase();
+
+        togReno.checked = renoState.enabled;
+        syncColorControl(selSiding, colSiding, lblSidingHex, renoState.sidingHex);
+        updateSidingChipHighlight(renoState.sidingHex);
+        document.querySelectorAll('[data-profile]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.profile === renoState.profile);
+        });
+        syncColorControl(selShutter, colShutter, lblShutterHex, renoState.shutterHex);
+        syncColorControl(selTrim, colTrim, lblTrimHex, renoState.trimHex);
+        syncColorControl(selHood, colHood, lblHoodHex, renoState.hoodHex);
+        syncColorControl(selDoors, colDoors, lblDoorsHex, renoState.doorsHex);
+        applyExteriorState();
+
+        // Shutters visibility
+        togShutters.checked = Boolean(s.shuttersMain);
+        shutterGroups.forEach((sg) => { sg.visible = togShutters.checked; });
+        togShuttersLeft.checked = Boolean(s.shuttersLeft);
+        leftWingShutterGroups.forEach((sg) => { sg.visible = togShuttersLeft.checked; });
+
+        // Layers & overlays
+        togDims.checked = Boolean(s.dims);
+        showDims = togDims.checked;
+        dimsGroup.visible = showDims;
+
+        togLot.checked = Boolean(s.lot);
+        showLot = togLot.checked;
+        lotGroup.visible = showLot;
+
+        togSolar.checked = Boolean(s.solar);
+        solarGroup.visible = togSolar.checked;
+
+        togUtils.checked = Boolean(s.utils);
+        utilsGroup.visible = togUtils.checked;
+
+        togTrees.checked = Boolean(s.trees);
+        treesGroup.visible = togTrees.checked;
+
+        togWire.checked = Boolean(s.wire);
+        allMaterials.forEach((m) => { m.wireframe = togWire.checked; });
+
+        // Sun time
+        applySunTime(Number.isFinite(Number(s.sunTime)) ? Number(s.sunTime) : DEFAULT_SETTINGS.sunTime);
+
+        // Specs panel desktop collapse state
+        specsPanel.classList.toggle('collapsed', Boolean(s.specsCollapsed));
+        syncSpecsHeaderLabel();
+
+        // Camera view & orbit position
+        activeViewKey = s.activeView && VIEWS[s.activeView] ? s.activeView : null;
+        document.querySelectorAll('[data-view]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.view === activeViewKey);
+        });
+        if (Array.isArray(s.cameraPos) && s.cameraPos.length === 3 &&
+            Array.isArray(s.controlsTarget) && s.controlsTarget.length === 3 &&
+            s.cameraPos.every(Number.isFinite) && s.controlsTarget.every(Number.isFinite)) {
+          camAnim = null;
+          camera.position.set(s.cameraPos[0], s.cameraPos[1], s.cameraPos[2]);
+          controls.target.set(s.controlsTarget[0], s.controlsTarget[1], s.controlsTarget[2]);
+          controls.update();
+        } else if (activeViewKey) {
+          flyToView(activeViewKey, !animateCamera);
+        }
+      } finally {
+        isHydratingSettings = false;
+      }
+    }
+
+    // Load saved settings on startup
+    try {
+      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      if (savedRaw) {
+        applySavedSettings(JSON.parse(savedRaw), false);
+      }
+    } catch (_) {
+      // Ignore malformed stored state
+    }
+
+    // Save camera position whenever user finishes orbiting/panning/zooming
+    controls.addEventListener('end', () => {
+      if (!camAnim) {
+        saveSettings();
+      }
+    });
+
+    document.getElementById('btn-reset-settings').addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+      applySavedSettings(DEFAULT_SETTINGS, true);
     });
 
     let measuring = false, measurePtA = null;
