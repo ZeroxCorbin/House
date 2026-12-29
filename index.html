@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>606 Warren St, Lemoyne, PA — 3D House &amp; Parcel Viewer</title>
   <style>
     :root {
@@ -19,6 +19,7 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: #0f172a;
@@ -75,7 +76,11 @@
       z-index: 20;
       width: 294px;
       max-height: calc(100vh - 114px);
+      max-height: calc(100dvh - 114px);
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
       background: var(--bg-panel);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
@@ -85,6 +90,9 @@
       display: flex;
       flex-direction: column;
       gap: 13px;
+    }
+    .controls-panel > * {
+      flex-shrink: 0;
     }
 
     .section-title {
@@ -289,7 +297,11 @@
       z-index: 20;
       width: 332px;
       max-height: calc(100vh - 28px);
+      max-height: calc(100dvh - 28px);
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
       background: var(--bg-panel);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
@@ -403,9 +415,115 @@
     .footer-hint strong { color: var(--text); }
     .measure-banner { color: var(--warn); font-weight: 600; }
 
+    .mobile-bar,
+    .mobile-drawer-header {
+      display: none;
+    }
+    .drawer-close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
     @media (max-width: 860px) {
-      .specs-panel { display: none; }
-      .controls-panel { width: 235px; }
+      .header-bar {
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        padding: 9px 12px;
+      }
+      .header-bar h1 {
+        font-size: 14px;
+        flex-wrap: wrap;
+      }
+      .header-bar p {
+        font-size: 10.5px;
+      }
+
+      .mobile-bar {
+        position: fixed;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 35;
+        display: flex;
+        gap: 8px;
+        background: var(--bg-panel);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      }
+      .mobile-bar button {
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .mobile-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-drawer-header h2 {
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .controls-panel,
+      .specs-panel {
+        display: none;
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
+        max-height: none;
+        height: auto;
+        width: min(320px, calc(100vw - 20px));
+        z-index: 30;
+        padding-bottom: 24px;
+      }
+      .controls-panel {
+        left: 10px;
+        right: auto;
+      }
+      .specs-panel {
+        right: 10px;
+        left: auto;
+      }
+      .controls-panel.mobile-open {
+        display: flex;
+      }
+      .specs-panel.mobile-open {
+        display: block;
+      }
+      .specs-panel.mobile-open.collapsed .specs-body {
+        display: flex;
+      }
+
+      .footer-hint {
+        display: none;
+      }
+      .footer-hint.measure-active {
+        display: flex;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
+        max-width: calc(100vw - 20px);
+        border-radius: 12px;
+        padding: 7px 12px;
+        font-size: 11px;
+        text-align: center;
+        z-index: 25;
+      }
     }
   </style>
 
@@ -430,7 +548,11 @@
     <p>Lemoyne, PA 17043 &bull; Lot 390 (PB 3 Pg 55) + Borough Strip<br/>PIN 12-22-0820-041 &bull; Front faces S 60&deg; W (240&deg;) &bull; 1 unit = 1 ft</p>
   </div>
 
-  <div class="controls-panel">
+  <div class="controls-panel" id="controls-panel">
+    <div class="mobile-drawer-header">
+      <h2>Controls &amp; Renovation</h2>
+      <button type="button" class="drawer-close-btn" id="btn-close-controls" aria-label="Close controls">&times; Close</button>
+    </div>
     <div>
       <div class="section-title">Camera Views</div>
       <div class="camera-grid">
@@ -751,6 +873,11 @@
 
   <div class="footer-hint" id="footer-hint">
     <span><strong>Left-drag</strong> Orbit &bull; <strong>Right-drag</strong> Pan &bull; <strong>Scroll</strong> Zoom</span>
+  </div>
+
+  <div class="mobile-bar" id="mobile-bar">
+    <button type="button" id="btn-mobile-controls">Controls</button>
+    <button type="button" id="btn-mobile-specs">Specs</button>
   </div>
 
   <script type="module">
@@ -2334,9 +2461,53 @@
       timeReadout.textContent = `${hr12}:${mins.toString().padStart(2, '0')} ${ampm}`;
     });
 
+    const controlsPanel = document.getElementById('controls-panel');
     const specsPanel = document.getElementById('specs-panel');
     const specsChevron = document.getElementById('specs-chevron');
+    const btnMobileControls = document.getElementById('btn-mobile-controls');
+    const btnMobileSpecs = document.getElementById('btn-mobile-specs');
+    const btnCloseControls = document.getElementById('btn-close-controls');
+    const mobileMQ = window.matchMedia('(max-width: 860px)');
+
+    function setMobileDrawer(which) {
+      const openControls = which === 'controls';
+      const openSpecs = which === 'specs';
+      controlsPanel.classList.toggle('mobile-open', openControls);
+      specsPanel.classList.toggle('mobile-open', openSpecs);
+      btnMobileControls.classList.toggle('active', openControls);
+      btnMobileSpecs.classList.toggle('active', openSpecs);
+      if (openSpecs) {
+        specsPanel.classList.remove('collapsed');
+      }
+      if (mobileMQ.matches) {
+        specsChevron.innerHTML = '&times; Close';
+      }
+    }
+
+    function syncSpecsHeaderLabel() {
+      if (mobileMQ.matches) {
+        specsChevron.innerHTML = '&times; Close';
+      } else {
+        const collapsed = specsPanel.classList.contains('collapsed');
+        specsChevron.innerHTML = collapsed ? 'Show &#9660;' : 'Hide &#9650;';
+      }
+    }
+    syncSpecsHeaderLabel();
+    mobileMQ.addEventListener('change', syncSpecsHeaderLabel);
+
+    btnMobileControls.addEventListener('click', () => {
+      setMobileDrawer(controlsPanel.classList.contains('mobile-open') ? null : 'controls');
+    });
+    btnMobileSpecs.addEventListener('click', () => {
+      setMobileDrawer(specsPanel.classList.contains('mobile-open') ? null : 'specs');
+    });
+    btnCloseControls.addEventListener('click', () => setMobileDrawer(null));
+
     document.getElementById('specs-toggle').addEventListener('click', () => {
+      if (mobileMQ.matches) {
+        setMobileDrawer(null);
+        return;
+      }
       const collapsed = specsPanel.classList.toggle('collapsed');
       specsChevron.innerHTML = collapsed ? 'Show &#9660;' : 'Hide &#9650;';
     });
@@ -2351,9 +2522,13 @@
       measuring = !measuring;
       measurePtA = null;
       btnMeasure.classList.toggle('active', measuring);
+      footerHint.classList.toggle('measure-active', measuring);
       footerHint.innerHTML = measuring
-        ? '<span class="measure-banner">Tape Measure Active: Click any two points on the house or lot to measure distance in feet</span>'
+        ? '<span class="measure-banner">Tape Measure Active: Tap or click any two points on the house or lot to measure distance in feet</span>'
         : defaultFooterHTML;
+      if (measuring && mobileMQ.matches) {
+        setMobileDrawer(null);
+      }
     });
 
     document.getElementById('btn-clear-measure').addEventListener('click', () => {
