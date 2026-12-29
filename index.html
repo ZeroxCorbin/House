@@ -791,7 +791,8 @@
       <div class="camera-grid">
         <button id="btn-measure">Tape Measure</button>
         <button id="btn-clear-measure">Clear Tape</button>
-        <button id="btn-reset-settings" style="grid-column: 1 / -1;">Reset All Settings</button>
+        <button id="btn-save-settings">Save Settings</button>
+        <button id="btn-restore-settings">Restore Settings</button>
       </div>
     </div>
 
@@ -2553,6 +2554,7 @@
     // 14B. PERSISTENT SETTINGS (localStorage)
     // =========================================================================
     const STORAGE_KEY = 'house606_viewer_settings_v1';
+    const SAVED_SNAPSHOT_KEY = 'house606_viewer_saved_snapshot_v1';
     const DEFAULT_SETTINGS = {
       activeView: 'street',
       cameraPos: null,
@@ -2578,36 +2580,39 @@
       specsCollapsed: false
     };
 
+    function buildSettingsPayload(overridePos = null, overrideTarget = null) {
+      const pos = overridePos || camera.position;
+      const tgt = overrideTarget || controls.target;
+      return {
+        activeView: activeViewKey,
+        cameraPos: [
+          Number(pos.x.toFixed(3)),
+          Number(pos.y.toFixed(3)),
+          Number(pos.z.toFixed(3))
+        ],
+        controlsTarget: [
+          Number(tgt.x.toFixed(3)),
+          Number(tgt.y.toFixed(3)),
+          Number(tgt.z.toFixed(3))
+        ],
+        reno: { ...renoState },
+        shuttersMain: togShutters.checked,
+        shuttersLeft: togShuttersLeft.checked,
+        dims: togDims.checked,
+        lot: togLot.checked,
+        solar: togSolar.checked,
+        utils: togUtils.checked,
+        trees: togTrees.checked,
+        wire: togWire.checked,
+        sunTime: parseFloat(sunSlider.value),
+        specsCollapsed: specsPanel.classList.contains('collapsed')
+      };
+    }
+
     function saveSettings(overridePos = null, overrideTarget = null) {
       if (isHydratingSettings) return;
       try {
-        const pos = overridePos || camera.position;
-        const tgt = overrideTarget || controls.target;
-        const payload = {
-          activeView: activeViewKey,
-          cameraPos: [
-            Number(pos.x.toFixed(3)),
-            Number(pos.y.toFixed(3)),
-            Number(pos.z.toFixed(3))
-          ],
-          controlsTarget: [
-            Number(tgt.x.toFixed(3)),
-            Number(tgt.y.toFixed(3)),
-            Number(tgt.z.toFixed(3))
-          ],
-          reno: { ...renoState },
-          shuttersMain: togShutters.checked,
-          shuttersLeft: togShuttersLeft.checked,
-          dims: togDims.checked,
-          lot: togLot.checked,
-          solar: togSolar.checked,
-          utils: togUtils.checked,
-          trees: togTrees.checked,
-          wire: togWire.checked,
-          sunTime: parseFloat(sunSlider.value),
-          specsCollapsed: specsPanel.classList.contains('collapsed')
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSettingsPayload(overridePos, overrideTarget)));
       } catch (_) {
         // Ignore storage errors (e.g. private browsing / quota)
       }
@@ -2725,11 +2730,52 @@
       }
     });
 
-    document.getElementById('btn-reset-settings').addEventListener('click', () => {
+    const btnSaveSettings = document.getElementById('btn-save-settings');
+    const btnRestoreSettings = document.getElementById('btn-restore-settings');
+    let saveFlashTimer = null;
+    let restoreFlashTimer = null;
+
+    function flashButtonLabel(btn, tempLabel, defaultLabel, timerSetter) {
+      btn.textContent = tempLabel;
+      btn.classList.add('active');
+      const id = setTimeout(() => {
+        btn.textContent = defaultLabel;
+        btn.classList.remove('active');
+      }, 1200);
+      timerSetter(id);
+    }
+
+    btnSaveSettings.addEventListener('click', () => {
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        const snapshot = buildSettingsPayload();
+        localStorage.setItem(SAVED_SNAPSHOT_KEY, JSON.stringify(snapshot));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        if (saveFlashTimer) clearTimeout(saveFlashTimer);
+        flashButtonLabel(btnSaveSettings, 'Saved!', 'Save Settings', (id) => { saveFlashTimer = id; });
       } catch (_) {}
-      applySavedSettings(DEFAULT_SETTINGS, true);
+    });
+
+    btnRestoreSettings.addEventListener('click', () => {
+      let restoredSaved = false;
+      let targetSettings = DEFAULT_SETTINGS;
+      try {
+        const snapshotRaw = localStorage.getItem(SAVED_SNAPSHOT_KEY);
+        if (snapshotRaw) {
+          targetSettings = JSON.parse(snapshotRaw);
+          restoredSaved = true;
+        }
+      } catch (_) {
+        targetSettings = DEFAULT_SETTINGS;
+      }
+      applySavedSettings(targetSettings, true);
+      saveSettings();
+      if (restoreFlashTimer) clearTimeout(restoreFlashTimer);
+      flashButtonLabel(
+        btnRestoreSettings,
+        restoredSaved ? 'Restored!' : 'Defaults Loaded',
+        'Restore Settings',
+        (id) => { restoreFlashTimer = id; }
+      );
     });
 
     let measuring = false, measurePtA = null;
